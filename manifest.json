@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Barcode Lists",
-  "version": "7.20",
+  "version": "7.21",
   "description": "Store and manage barcode lists with Excel extraction",
   "permissions": [
     "storage",
@@ -32,6 +32,7 @@
       ],
       "js": [
         "tco-utils.js",
+        "form-utils.js",
         "content.js"
       ]
     }

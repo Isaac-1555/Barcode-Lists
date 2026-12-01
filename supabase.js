@@ -334,6 +334,82 @@ async function fetchComments(session) {
   return comments;
 }
 
+async function fetchForms(session) {
+  try {
+    const response = await fetch(
+      `${SUPABASE_URL}/rest/v1/barcode_forms?store_id=eq.${session.storeId}&select=barcode_value,format,ticket_size,fields`,
+      {
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        }
+      }
+    );
+
+    if (!response.ok) return null;
+
+    const data = await response.json();
+    const forms = {};
+    data.forEach(row => {
+      if (!row.barcode_value) return;
+      let fields = row.fields || {};
+      if (typeof fields === 'string') {
+        try {
+          fields = JSON.parse(fields);
+        } catch {
+          fields = {};
+        }
+      }
+      forms[row.barcode_value] = {
+        ...fields,
+        format: row.format,
+        ticketSize: row.ticket_size
+      };
+    });
+    return forms;
+  } catch {
+    return null;
+  }
+}
+
+async function saveForm(session, barcodeValue, form) {
+  const { format, ticketSize, ...fields } = form;
+
+  await fetch(
+    `${SUPABASE_URL}/rest/v1/barcode_forms?on_conflict=store_id,barcode_value`,
+    {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates'
+      },
+      body: JSON.stringify({
+        store_id: session.storeId,
+        barcode_value: barcodeValue,
+        format,
+        ticket_size: ticketSize,
+        fields,
+        updated_at: new Date().toISOString()
+      })
+    }
+  );
+}
+
+async function deleteForm(session, barcodeValue) {
+  await fetch(
+    `${SUPABASE_URL}/rest/v1/barcode_forms?store_id=eq.${session.storeId}&barcode_value=eq.${encodeURIComponent(barcodeValue)}`,
+    {
+      method: 'DELETE',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+      }
+    }
+  );
+}
+
 async function renameCategoryRemote(session, oldName, newName) {
   const response = await fetch(
     `${SUPABASE_URL}/rest/v1/barcodes?store_id=eq.${session.storeId}&category_name=eq.${encodeURIComponent(oldName)}`,
@@ -429,6 +505,7 @@ async function syncFromRemote(session) {
   });
 
   const comments = await fetchComments(session);
+  const forms = await fetchForms(session);
   const importantCategories = await syncImportantCategories(session);
   const copiedBarcodes = await fetchCopiedBarcodes(session);
   const categoryOrderRows = await fetchCategoryOrder(session);
@@ -446,6 +523,7 @@ async function syncFromRemote(session) {
     categoryOrder: filteredOrder,
     categories,
     comments,
+    forms,
     importantCategories,
     insertedBarcodes: copiedBarcodes,
     active: filteredOrder[0] || null

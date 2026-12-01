@@ -27,6 +27,8 @@ const DEFAULT_AUTO_ADD_CONFIG = {
   tcoBackToBatchXPath: '//*[@id="cui-breadcrumb_1"]/a/cui-string/span',
   tcoTicketSizeTemplates: { ...TCOUtils.TICKET_SIZE_TEMPLATES },
   tcoTicketSizePriceFields: TCOUtils.copyPriceFields(TCOUtils.TICKET_SIZE_PRICE_FIELDS),
+  formFieldXPaths: FormUtils.copyFieldXPaths(),
+  formTicketSizeTemplates: {},
   delayMs: 1500,
   timeoutMs: 8000
 };
@@ -41,6 +43,7 @@ let state = {
   categoryOrder: [],
   categories: {},
   comments: {},
+  forms: {},
   active: null,
   insertedBarcodes: {},
   clearedInserted: {},
@@ -204,6 +207,7 @@ async function initApp() {
       state.categoryOrder = remoteState.categoryOrder;
       state.categories = remoteState.categories;
       state.comments = remoteState.comments;
+      if (remoteState.forms) state.forms = remoteState.forms;
       state.insertedBarcodes = normalizeInsertedBarcodes(remoteState.insertedBarcodes, state.categories, state.clearedInserted);
       state.importantCategories = remoteState.importantCategories;
       state.active = remoteState.active;
@@ -234,6 +238,7 @@ async function loadRemoteData() {
     state.categoryOrder = remoteState.categoryOrder;
     state.categories = remoteState.categories;
     state.comments = remoteState.comments;
+    if (remoteState.forms) state.forms = remoteState.forms;
     state.insertedBarcodes = normalizeInsertedBarcodes(remoteState.insertedBarcodes, state.categories, state.clearedInserted);
     state.importantCategories = remoteState.importantCategories;
     state.active = remoteState.active;
@@ -283,9 +288,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "AUTO_ADD_DONE") {
     const skipped = msg.skipped || 0;
     const listCount = msg.batches || 1;
+    const formText = msg.forms > 0 ? ` · ${msg.forms} form(s) filled` : "";
+    const formSkipText = msg.formSkipped > 0 ? ` · ${msg.formSkipped} form skip(s)` : "";
+    const reasonText = msg.reason ? ` · ${msg.reason}` : "";
     const summary = skipped > 0
-      ? `Done: ${msg.added}/${msg.total} across ${listCount} list(s) (${skipped} skipped)`
-      : `Done: ${msg.added}/${msg.total} across ${listCount} list(s)`;
+      ? `Done: ${msg.added}/${msg.total} across ${listCount} list(s) (${skipped} skipped)${formText}${formSkipText}${reasonText}`
+      : `Done: ${msg.added}/${msg.total} across ${listCount} list(s)${formText}${formSkipText}${reasonText}`;
     finishAutoAdd(summary);
     showToast(skipped > 0 ? `Auto-added ${msg.added}, skipped ${skipped}` : `Auto-added ${msg.added} barcode(s)`);
     if (selectedBatches.length > 0) {
@@ -306,6 +314,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "AUTO_TCO_TEMPLATE_PROGRESS") {
     const listCtx = msg.batchCount > 1 ? `List ${msg.batchIndex}/${msg.batchCount} · ` : "";
     const label = `Templates ${listCtx}${msg.batchName}: ${msg.index}/${msg.total} ${msg.barcode} (${msg.ticketSize})`;
+    updateAutoAddStatus(label);
+    if (!dontShowRunToast && !runToastSuppressed) {
+      showRunToast(msg.total);
+      document.getElementById("runToastProgress").textContent = label;
+    }
+  }
+  if (msg.type === "AUTO_FORM_TEMPLATE_PROGRESS") {
+    const listCtx = msg.batchCount > 1 ? `List ${msg.batchIndex}/${msg.batchCount} · ` : "";
+    const label = `Form templates ${listCtx}${msg.batchName}: ${msg.index}/${msg.total} ${msg.barcode} (${msg.ticketSize})`;
+    updateAutoAddStatus(label);
+    if (!dontShowRunToast && !runToastSuppressed) {
+      showRunToast(msg.total);
+      document.getElementById("runToastProgress").textContent = label;
+    }
+  }
+  if (msg.type === "AUTO_FORM_FIELDS_PROGRESS") {
+    const listCtx = msg.batchCount > 1 ? `List ${msg.batchIndex}/${msg.batchCount} · ` : "";
+    const label = `Form fields ${listCtx}${msg.batchName}: ${msg.index}/${msg.total} ${msg.barcode} (${msg.ticketSize})`;
     updateAutoAddStatus(label);
     if (!dontShowRunToast && !runToastSuppressed) {
       showRunToast(msg.total);
@@ -386,6 +412,7 @@ async function loadState() {
     state.categoryOrder = saved.categoryOrder || [];
     state.categories = saved.categories || {};
     state.comments = saved.comments || {};
+    state.forms = saved.forms || {};
     state.active = saved.active || null;
     state.clearedInserted = saved.clearedInserted || {};
     state.insertedBarcodes = normalizeInsertedBarcodes(saved.insertedBarcodes || {}, state.categories, state.clearedInserted);
@@ -441,6 +468,9 @@ async function loadState() {
     }
     autoAddConfig.tcoTicketSizePriceFields = priceFields;
 
+    autoAddConfig.formFieldXPaths = FormUtils.copyFieldXPaths(autoAddConfig.formFieldXPaths);
+    autoAddConfig.formTicketSizeTemplates = autoAddConfig.formTicketSizeTemplates || {};
+
     if (migrated || templatesMigrated) {
       chrome.storage.local.set({ [autoAddStorageKey]: autoAddConfig });
     }
@@ -453,6 +483,7 @@ function saveState() {
       categoryOrder: state.categoryOrder,
       categories: state.categories,
       comments: state.comments,
+      forms: state.forms,
       active: state.active,
       insertedBarcodes: state.insertedBarcodes,
       clearedInserted: state.clearedInserted,
@@ -525,11 +556,19 @@ function deleteCategory(name) {
       delete state.comments[b];
     }
   });
+  const movedForms = {};
+  barcodes.forEach(b => {
+    if (state.forms && state.forms[b]) {
+      movedForms[b] = state.forms[b];
+      delete state.forms[b];
+    }
+  });
 
   trash.unshift({
     name: deletedName,
     barcodes,
     comments: movedComments,
+    forms: movedForms,
     important,
     inserted,
     cleared,
@@ -580,6 +619,12 @@ function restoreCategory(index) {
       state.comments[b] = c;
     });
   }
+  if (entry.forms) {
+    if (!state.forms) state.forms = {};
+    Object.entries(entry.forms).forEach(([b, form]) => {
+      state.forms[b] = form;
+    });
+  }
   if (entry.important) {
     state.importantCategories[name] = true;
   }
@@ -602,6 +647,11 @@ function restoreCategory(index) {
     if (entry.comments) {
       Object.entries(entry.comments).forEach(([b, c]) => {
         saveComment(session.storeId, b, c).catch(console.error);
+      });
+    }
+    if (entry.forms) {
+      Object.entries(entry.forms).forEach(([b, form]) => {
+        saveForm(session, b, form).catch(console.error);
       });
     }
   }
@@ -628,6 +678,16 @@ function deleteTrashEntry(index) {
     saveState();
   }
 
+  if (entry.forms) {
+    Object.keys(entry.forms).forEach(b => {
+      delete state.forms[b];
+      if (isOnlineMode && session) {
+        deleteForm(session, b).catch(console.error);
+      }
+    });
+    saveState();
+  }
+
   trash.splice(index, 1);
   saveTrash();
   renderTrashModal();
@@ -645,12 +705,22 @@ function emptyTrash() {
           deleteComment(session.storeId, b).catch(console.error);
         });
       }
+      if (entry.forms) {
+        Object.keys(entry.forms).forEach(b => {
+          deleteForm(session, b).catch(console.error);
+        });
+      }
     });
   }
   trash.forEach(entry => {
     if (entry.comments) {
       Object.keys(entry.comments).forEach(b => {
         delete state.comments[b];
+      });
+    }
+    if (entry.forms) {
+      Object.keys(entry.forms).forEach(b => {
+        delete state.forms[b];
       });
     }
   });
@@ -1134,6 +1204,16 @@ function renderBarcodes() {
       toggleCommentInput(code, li);
     };
 
+    const hasForm = !FormUtils.isEmptyForm(state.forms && state.forms[code]);
+    const formBtn = document.createElement("span");
+    formBtn.className = "form-icon-btn" + (hasForm ? " filled" : "");
+    formBtn.title = hasForm ? "Edit sign form" : "Add sign form";
+    formBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="form-icon"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>`;
+    formBtn.onclick = (e) => {
+      e.stopPropagation();
+      openFormModal(code);
+    };
+
     const searchBtn = document.createElement("span");
     searchBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="search-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
     searchBtn.style.cursor = "pointer";
@@ -1153,6 +1233,7 @@ function renderBarcodes() {
     };
 
     actions.appendChild(commentBtn);
+    actions.appendChild(formBtn);
     actions.appendChild(searchBtn);
     actions.appendChild(del);
 
@@ -1210,6 +1291,123 @@ function saveBarcodeComment(code, comment) {
   if (isOnlineMode && session) {
     saveComment(session.storeId, code, truncated).catch(console.error);
   }
+}
+
+let formModalBarcode = null;
+
+function openFormModal(code) {
+  formModalBarcode = code;
+  const form = FormUtils.normalizeForm((state.forms && state.forms[code]) || {});
+
+  document.getElementById("formModalBarcode").textContent = code;
+  document.getElementById("formFormat").value = form.format;
+  populateFormTicketSizes(form.format, form.ticketSize);
+
+  document.getElementById("formPriceN").value = form.price || "";
+  document.getElementById("formPriceKg").value = form.priceKg || "";
+  document.getElementById("formPriceLb").value = form.priceLb || "";
+  document.getElementById("formDesc1").value = form.desc1 || "";
+  document.getElementById("formDesc2").value = form.desc2 || "";
+  document.getElementById("formDesc3").value = form.desc3 || "";
+  document.getElementById("formBullet1").value = form.bullet1 || "";
+  document.getElementById("formBullet2").value = form.bullet2 || "";
+  document.getElementById("formBullet3").value = form.bullet3 || "";
+
+  updateFormFormatUI();
+  document.getElementById("formModal").style.display = "flex";
+}
+
+function closeFormModal() {
+  document.getElementById("formModal").style.display = "none";
+  formModalBarcode = null;
+}
+
+function populateFormTicketSizes(format, selected) {
+  const select = document.getElementById("formTicketSize");
+  const sizes = FormUtils.sizesFor(format);
+  const keep = sizes.includes(selected) ? selected : sizes[0];
+
+  select.innerHTML = "";
+  sizes.forEach(size => {
+    const option = document.createElement("option");
+    option.value = size;
+    option.textContent = size;
+    select.appendChild(option);
+  });
+  select.value = keep;
+}
+
+function updateFormFormatUI() {
+  const format = FormUtils.formatGroup(document.getElementById("formFormat").value) || "N";
+  const sizeSelect = document.getElementById("formTicketSize");
+  populateFormTicketSizes(format, sizeSelect.value);
+
+  document.getElementById("formPriceNormal").style.display = format === "N" ? "" : "none";
+  document.getElementById("formPriceRandom").style.display = format === "R" ? "" : "none";
+}
+
+function readFormModal() {
+  const format = FormUtils.formatGroup(document.getElementById("formFormat").value) || "N";
+  const ticketSize = document.getElementById("formTicketSize").value;
+
+  const form = {
+    format,
+    ticketSize,
+    desc1: document.getElementById("formDesc1").value,
+    desc2: document.getElementById("formDesc2").value,
+    desc3: document.getElementById("formDesc3").value,
+    bullet1: document.getElementById("formBullet1").value,
+    bullet2: document.getElementById("formBullet2").value,
+    bullet3: document.getElementById("formBullet3").value
+  };
+
+  if (format === "R") {
+    form.priceKg = document.getElementById("formPriceKg").value;
+    form.priceLb = document.getElementById("formPriceLb").value;
+  } else {
+    form.price = document.getElementById("formPriceN").value;
+  }
+
+  return FormUtils.applyPriceConversion(form);
+}
+
+function saveBarcodeForm(code, form) {
+  if (!state.forms) state.forms = {};
+
+  const normalized = FormUtils.applyPriceConversion(form);
+
+  if (FormUtils.isEmptyForm(normalized)) {
+    delete state.forms[code];
+    if (isOnlineMode && session) {
+      deleteForm(session, code).catch(console.error);
+    }
+  } else {
+    state.forms[code] = normalized;
+    if (isOnlineMode && session) {
+      saveForm(session, code, normalized).catch(console.error);
+    }
+  }
+
+  saveState();
+  render();
+}
+
+function saveFormFromModal() {
+  if (!formModalBarcode) return;
+  const code = formModalBarcode;
+  const form = readFormModal();
+  saveBarcodeForm(code, form);
+  closeFormModal();
+  showToast(FormUtils.isEmptyForm(form) ? "Form cleared" : "Form saved");
+}
+
+function clearFormFromModal() {
+  if (!formModalBarcode) return;
+  if (!confirm("Clear this sign form?")) return;
+  const code = formModalBarcode;
+  saveBarcodeForm(code, { format: "N", ticketSize: "12" });
+  closeFormModal();
+  showToast("Form cleared");
 }
 
 function setupEventListeners() {
@@ -1336,6 +1534,25 @@ function setupEventListeners() {
   document.getElementById("closeSettingsModal").onclick = closeSettingsModal;
   document.getElementById("cancelSettingsBtn").onclick = closeSettingsModal;
   document.getElementById("saveSettingsBtn").onclick = saveSettings;
+
+  document.getElementById("closeFormModal").onclick = closeFormModal;
+  document.getElementById("cancelFormBtn").onclick = closeFormModal;
+  document.getElementById("saveFormBtn").onclick = saveFormFromModal;
+  document.getElementById("clearFormBtn").onclick = clearFormFromModal;
+  document.getElementById("formFormat").onchange = updateFormFormatUI;
+
+  const kgInput = document.getElementById("formPriceKg");
+  const lbInput = document.getElementById("formPriceLb");
+  kgInput.addEventListener("blur", () => {
+    if (kgInput.value && !lbInput.value) {
+      lbInput.value = FormUtils.kgToLb(kgInput.value);
+    }
+  });
+  lbInput.addEventListener("blur", () => {
+    if (lbInput.value && !kgInput.value) {
+      kgInput.value = FormUtils.lbToKg(lbInput.value);
+    }
+  });
 
   document.getElementById("runToastClose").onclick = () => suppressRunToast(false);
   document.getElementById("runToastDismiss").onclick = () => suppressRunToast(false);
@@ -1817,6 +2034,26 @@ function showSettingsModal() {
     .map((size) => `${size}=${templateMap[size]}`)
     .join("\n");
   document.getElementById("tcoTicketSizePriceFields").value = formatTicketSizePriceFields(autoAddConfig.tcoTicketSizePriceFields);
+  const formFields = FormUtils.copyFieldXPaths(autoAddConfig.formFieldXPaths);
+  document.getElementById("formNPrice").value = formFields.N.price || "";
+  document.getElementById("formNDesc1").value = formFields.N.desc1 || "";
+  document.getElementById("formNDesc2").value = formFields.N.desc2 || "";
+  document.getElementById("formNDesc3").value = formFields.N.desc3 || "";
+  document.getElementById("formNBullet1").value = formFields.N.bullet1 || "";
+  document.getElementById("formNBullet2").value = formFields.N.bullet2 || "";
+  document.getElementById("formNBullet3").value = formFields.N.bullet3 || "";
+  document.getElementById("formRPriceKg").value = formFields.R.priceKg || "";
+  document.getElementById("formRPriceLb").value = formFields.R.priceLb || "";
+  document.getElementById("formRDesc1").value = formFields.R.desc1 || "";
+  document.getElementById("formRDesc2").value = formFields.R.desc2 || "";
+  document.getElementById("formRDesc3").value = formFields.R.desc3 || "";
+  document.getElementById("formRBullet1").value = formFields.R.bullet1 || "";
+  document.getElementById("formRBullet2").value = formFields.R.bullet2 || "";
+  document.getElementById("formRBullet3").value = formFields.R.bullet3 || "";
+  const formTemplates = autoAddConfig.formTicketSizeTemplates || {};
+  document.getElementById("formTicketSizeTemplates").value = FormUtils.ALL_SIZES
+    .map(size => `${size}=${formTemplates[size] || ""}`)
+    .join("\n");
   document.getElementById("autoAddDelay").value = autoAddConfig.delayMs || "";
   document.getElementById("autoAddTimeout").value = autoAddConfig.timeoutMs || "";
 
@@ -1890,6 +2127,28 @@ async function saveSettings() {
     tcoBackToBatchXPath: document.getElementById("tcoBackToBatch").value.trim(),
     tcoTicketSizeTemplates: parseTicketSizeTemplates(document.getElementById("tcoTicketSizeTemplates").value),
     tcoTicketSizePriceFields: parseTicketSizePriceFields(document.getElementById("tcoTicketSizePriceFields").value),
+    formFieldXPaths: {
+      N: {
+        price: document.getElementById("formNPrice").value.trim(),
+        desc1: document.getElementById("formNDesc1").value.trim(),
+        desc2: document.getElementById("formNDesc2").value.trim(),
+        desc3: document.getElementById("formNDesc3").value.trim(),
+        bullet1: document.getElementById("formNBullet1").value.trim(),
+        bullet2: document.getElementById("formNBullet2").value.trim(),
+        bullet3: document.getElementById("formNBullet3").value.trim()
+      },
+      R: {
+        priceKg: document.getElementById("formRPriceKg").value.trim(),
+        priceLb: document.getElementById("formRPriceLb").value.trim(),
+        desc1: document.getElementById("formRDesc1").value.trim(),
+        desc2: document.getElementById("formRDesc2").value.trim(),
+        desc3: document.getElementById("formRDesc3").value.trim(),
+        bullet1: document.getElementById("formRBullet1").value.trim(),
+        bullet2: document.getElementById("formRBullet2").value.trim(),
+        bullet3: document.getElementById("formRBullet3").value.trim()
+      }
+    },
+    formTicketSizeTemplates: parseTicketSizeTemplates(document.getElementById("formTicketSizeTemplates").value),
     delayMs: parseInt(document.getElementById("autoAddDelay").value) || 1500,
     timeoutMs: parseInt(document.getElementById("autoAddTimeout").value) || 8000
   };
@@ -2116,7 +2375,7 @@ function renderSkippedCodes() {
   });
 }
 
-function getMissingXpaths(includeTco, hasTicketSizes) {
+function getMissingXpaths(includeTco, hasTicketSizes, hasForms) {
   const missing = [];
   if (!autoAddConfig.batchCreateButtonXPath) missing.push("create batch");
   if (!autoAddConfig.batchNameInputXPath) missing.push("batch name box");
@@ -2147,7 +2406,48 @@ function getMissingXpaths(includeTco, hasTicketSizes) {
       if (!Object.keys(priceFields).length) missing.push("ticket size price fields");
     }
   }
+  if (hasForms) {
+    if (!autoAddConfig.tcoOpenBatchXPath) missing.push("open batch");
+    if (!autoAddConfig.tcoChangeTemplateXPath) missing.push("change template");
+    if (!autoAddConfig.tcoSelectRowXPath) missing.push("select sign row");
+    if (!autoAddConfig.tcoTicketSizeApplyXPath) missing.push("apply form template");
+    if (!autoAddConfig.tcoEditSignXPath) missing.push("edit sign");
+    if (!autoAddConfig.tcoSaveButtonXPath) missing.push("save button");
+    if (!autoAddConfig.tcoBackToBatchXPath) missing.push("back to batch");
+
+    const fields = FormUtils.copyFieldXPaths(autoAddConfig.formFieldXPaths);
+    Object.entries(FormUtils.VALUE_KEYS).forEach(([format, keys]) => {
+      keys.forEach((key) => {
+        if (!fields[format] || !fields[format][key]) {
+          missing.push(`${format} form ${key}`);
+        }
+      });
+    });
+  }
   return missing;
+}
+
+function attachFormsToBatches(batches) {
+  return batches.map((batch) => {
+    const forms = {};
+    batch.barcodes.forEach((code) => {
+      const form = state.forms && state.forms[code];
+      if (!FormUtils.isEmptyForm(form)) {
+        forms[code] = FormUtils.applyPriceConversion(form);
+      }
+    });
+    return { ...batch, forms };
+  });
+}
+
+function getUsedFormSizes(batches) {
+  const sizes = new Set();
+  batches.forEach((batch) => {
+    Object.values(batch.forms || {}).forEach((form) => {
+      sizes.add(FormUtils.normalizeForm(form).ticketSize);
+    });
+  });
+  return sizes;
 }
 
 async function launchAutomation(message, batches) {
@@ -2179,9 +2479,9 @@ async function launchAutomation(message, batches) {
 }
 
 async function startBatchAdd() {
-  const batches = prepareRunBatches();
+  const baseBatches = prepareRunBatches();
 
-  if (batches.length === 0) {
+  if (baseBatches.length === 0) {
     if (skippedShortCodes.length > 0) {
       showSkippedCodesModal();
       showToast(`All ${skippedShortCodes.length} UPC(s) had ${SHORT_UPC_MAX_DIGITS} digits or fewer`);
@@ -2191,15 +2491,27 @@ async function startBatchAdd() {
     return;
   }
 
-  const missing = getMissingXpaths(false);
+  const batches = attachFormsToBatches(baseBatches);
+  const hasForms = batches.some(b => Object.keys(b.forms || {}).length > 0);
+
+  const missing = getMissingXpaths(false, false, hasForms);
   if (missing.length > 0) {
     showToast("Missing XPath: " + missing.join(", ") + ". Check Settings");
     return;
   }
 
+  if (hasForms) {
+    const templates = autoAddConfig.formTicketSizeTemplates || {};
+    const missingSizes = [...getUsedFormSizes(batches)].filter(size => !templates[size]);
+    if (missingSizes.length > 0) {
+      showToast(`Missing form template XPath for ticket size(s): ${missingSizes.join(", ")}`);
+      return;
+    }
+  }
+
   await launchAutomation({
     type: "AUTO_ADD_BATCH_START",
-    batches: batches.map(b => ({ name: b.name, barcodes: b.barcodes })),
+    batches: batches.map(b => ({ name: b.name, barcodes: b.barcodes, forms: b.forms })),
     config: autoAddConfig
   }, batches);
 }

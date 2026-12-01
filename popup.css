@@ -1382,6 +1382,78 @@ body {
   animation: importantGlow 2s ease-in-out infinite;
 }
 
+/* Upload button */
+#uploadBtn {
+  background: #c2410c;
+  color: #ffedd5;
+}
+
+#uploadBtn:hover {
+  background: #ea580c;
+  color: #ffffff;
+}
+
+#uploadBtn svg {
+  stroke: currentColor;
+}
+
+/* Per-barcode form icon */
+.form-icon {
+  stroke: #a1a1aa;
+  transition: stroke 0.2s;
+}
+
+.form-icon-btn.filled .form-icon {
+  stroke: #22c55e;
+}
+
+.form-icon-btn.filled {
+  opacity: 1 !important;
+}
+
+/* Form modal */
+.form-modal {
+  max-width: 420px;
+}
+
+.form-modal-barcode {
+  margin-left: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  color: #71717a;
+}
+
+.form-row {
+  display: flex;
+  gap: 10px;
+}
+
+.form-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #a1a1aa;
+}
+
+.form-select {
+  appearance: none;
+  cursor: pointer;
+}
+
+.form-price-group {
+  margin-bottom: 8px;
+}
+
+#formTicketSize {
+  margin-bottom: 12px;
+}
+
 @keyframes importantGlow {
   0%, 100% { box-shadow: 0 0 4px #f87171; }
   50% { box-shadow: 0 0 12px #f87171; }

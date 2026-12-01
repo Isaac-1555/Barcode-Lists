@@ -435,7 +435,14 @@ async function runTcoBatches(batches, config, resumeData) {
 
 async function runAutoAddBatches(batches, config) {
   if (autoAddState) return;
-  autoAddState = { stopped: false, skipLoop: false, totalAdded: 0, totalSkipped: 0 };
+  autoAddState = {
+    stopped: false,
+    skipLoop: false,
+    totalAdded: 0,
+    totalSkipped: 0,
+    totalForms: 0,
+    totalFormSkipped: 0
+  };
 
   let grandTotal = 0;
   batches.forEach(b => { grandTotal += b.barcodes.length; });
@@ -459,6 +466,21 @@ async function runAutoAddBatches(batches, config) {
         await runAutoAddLoop(batch.barcodes, config, batch.name, b + 1, batches.length);
       }
 
+      let formSkipped = 0;
+      const hasForms = batch.forms && Object.keys(batch.forms).length > 0;
+      if (!autoAddState.stopped && hasForms && !autoAddState.skipLoop) {
+        sendToExtension({ type: "AUTO_STATUS", message: "Opening batch for forms..." });
+        const opened = await openBatchAndPrepare(config, batch, b, batches, false, false, false);
+        if (opened) {
+          const templateResult = await runFormTemplateLoop(batch, config, b + 1, batches.length);
+          const fieldsResult = await runFormFieldsLoop(batch, config, b + 1, batches.length, templateResult.failed);
+          formSkipped = templateResult.skipped + fieldsResult.skipped;
+          if (!templateResult.applied && !fieldsResult.filled && !autoAddState.failReason) {
+            autoAddState.failReason = "No form templates or fields were applied";
+          }
+        }
+      }
+
       if (!autoAddState.stopped && config.endStepXPath) {
         const endEl = await waitForElementClickable(config.endStepXPath, config.timeoutMs);
         if (endEl) {
@@ -475,7 +497,7 @@ async function runAutoAddBatches(batches, config) {
           type: "AUTO_ADD_BATCH_DONE",
           batchName: batch.name,
           added: autoAddState.curAdded || 0,
-          skipped: autoAddState.curSkipped || 0,
+          skipped: (autoAddState.curSkipped || 0) + formSkipped,
           total: batch.barcodes.length
         });
       }
@@ -484,11 +506,23 @@ async function runAutoAddBatches(batches, config) {
     const stopped = autoAddState.stopped;
     const added = autoAddState.totalAdded || 0;
     const skipped = autoAddState.totalSkipped || 0;
+    const forms = autoAddState.totalForms || 0;
+    const formSkipped = autoAddState.totalFormSkipped || 0;
+    const reason = autoAddState.failReason || "";
     autoAddState = null;
     if (stopped) {
       sendToExtension({ type: "AUTO_ADD_STOPPED" });
     } else {
-      sendToExtension({ type: "AUTO_ADD_DONE", added, skipped, total: grandTotal, batches: batches.length });
+      sendToExtension({
+        type: "AUTO_ADD_DONE",
+        added,
+        skipped,
+        total: grandTotal,
+        batches: batches.length,
+        forms,
+        formSkipped,
+        reason
+      });
     }
   }
 }
@@ -736,6 +770,190 @@ async function applyTemplateCard(barcode, cardXPath, config, attempt = 0) {
   console.log("[BarcodeLists] applied ticket size template for:", barcode);
   await sleep(config.delayMs);
   return true;
+}
+
+async function searchAndOpenSignEdit(barcode, config) {
+  const inputEl = await waitForElement(config.searchInputXPath, config.timeoutMs);
+  if (!inputEl) {
+    sendToExtension({ type: "AUTO_ADD_ERROR", barcode, message: `Search box not found: ${barcode}` });
+    return false;
+  }
+  setInputValue(inputEl, "");
+  setInputValue(inputEl, barcode);
+  await sleep(config.delayMs);
+
+  const searchBtn = await waitForElement(config.searchButtonXPath, config.timeoutMs);
+  if (!searchBtn) {
+    sendToExtension({ type: "AUTO_ADD_ERROR", barcode, message: `Search button not found: ${barcode}` });
+    return false;
+  }
+  searchBtn.click();
+  await sleep(config.delayMs);
+
+  let editLink = await waitForElementClickable(config.tcoEditSignXPath, config.timeoutMs);
+  if (!editLink) {
+    searchBtn.click();
+    await sleep(config.delayMs);
+    editLink = await waitForElementClickable(config.tcoEditSignXPath, config.timeoutMs);
+  }
+  if (!editLink) {
+    sendToExtension({ type: "AUTO_ADD_ERROR", barcode, message: `Sign not found for: ${barcode}` });
+    return false;
+  }
+  editLink.click();
+  await sleep(config.delayMs);
+  return true;
+}
+
+async function runFormTemplateLoop(batch, config, batchIndex, batchCount) {
+  const barcodes = batch.barcodes;
+  const forms = batch.forms || {};
+  const templates = config.formTicketSizeTemplates || {};
+  const failed = new Set();
+  let applied = 0;
+  let skipped = 0;
+
+  for (let i = 0; i < barcodes.length; i++) {
+    if (autoAddState.stopped) break;
+    const barcode = barcodes[i];
+    const form = forms[barcode];
+    if (!form) continue;
+
+    const normalized = FormUtils.normalizeForm(form);
+    const cardXPath = templates[normalized.ticketSize];
+    if (!cardXPath) {
+      sendToExtension({
+        type: "AUTO_ADD_ERROR",
+        barcode,
+        message: `No form template for ticket size "${normalized.ticketSize}"`
+      });
+      failed.add(barcode);
+      skipped++;
+      autoAddState.totalFormSkipped++;
+      continue;
+    }
+
+    sendToExtension({
+      type: "AUTO_FORM_TEMPLATE_PROGRESS",
+      index: i + 1,
+      total: barcodes.length,
+      barcode,
+      ticketSize: normalized.ticketSize,
+      batchName: batch.name,
+      batchIndex,
+      batchCount
+    });
+
+    if (autoAddState.stopped) break;
+
+    const selected = await selectSignInBatch(barcode, config);
+    if (!selected) {
+      failed.add(barcode);
+      skipped++;
+      autoAddState.totalFormSkipped++;
+      continue;
+    }
+
+    const appliedOk = await applyTemplateCard(barcode, cardXPath, config);
+    if (!appliedOk) {
+      failed.add(barcode);
+      skipped++;
+      autoAddState.totalFormSkipped++;
+      continue;
+    }
+
+    applied++;
+  }
+
+  return { applied, skipped, failed };
+}
+
+async function runFormFieldsLoop(batch, config, batchIndex, batchCount, skipCodes) {
+  const barcodes = batch.barcodes;
+  const forms = batch.forms || {};
+  let filled = 0;
+  let skipped = 0;
+
+  for (let i = 0; i < barcodes.length; i++) {
+    if (autoAddState.stopped) break;
+    const barcode = barcodes[i];
+    const form = forms[barcode];
+    if (!form) continue;
+    if (skipCodes && skipCodes.has(barcode)) continue;
+
+    const normalized = FormUtils.applyPriceConversion(form);
+    const fieldMap = (config.formFieldXPaths || {})[normalized.format] || {};
+    const fields = FormUtils.buildFieldList(normalized, fieldMap);
+
+    if (fields.length === 0) {
+      skipped++;
+      autoAddState.totalFormSkipped++;
+      continue;
+    }
+
+    sendToExtension({
+      type: "AUTO_FORM_FIELDS_PROGRESS",
+      index: i + 1,
+      total: barcodes.length,
+      barcode,
+      ticketSize: normalized.ticketSize,
+      batchName: batch.name,
+      batchIndex,
+      batchCount
+    });
+
+    if (autoAddState.stopped) break;
+
+    const opened = await searchAndOpenSignEdit(barcode, config);
+    if (!opened) {
+      skipped++;
+      autoAddState.totalFormSkipped++;
+      continue;
+    }
+
+    let failed = false;
+    for (const field of fields) {
+      const el = await waitForElement(field.xpath, config.timeoutMs);
+      if (!el) {
+        sendToExtension({
+          type: "AUTO_ADD_ERROR",
+          barcode,
+          message: `Form ${field.key} field not found for: ${barcode}`
+        });
+        failed = true;
+        break;
+      }
+      setInputValue(el, "");
+      setInputValue(el, field.value);
+      await sleep(config.delayMs);
+    }
+
+    if (failed) {
+      skipped++;
+      autoAddState.totalFormSkipped++;
+      await goBackToBatchList(config);
+      continue;
+    }
+
+    const saveBtn = await waitForElementClickable(config.tcoSaveButtonXPath, config.timeoutMs);
+    if (!saveBtn) {
+      sendToExtension({ type: "AUTO_ADD_ERROR", barcode, message: `Save button not found for: ${barcode}` });
+      skipped++;
+      autoAddState.totalFormSkipped++;
+      await goBackToBatchList(config);
+      continue;
+    }
+    saveBtn.click();
+    console.log("[BarcodeLists] saved form for:", barcode);
+    await sleep(config.delayMs);
+
+    await goBackToBatchList(config);
+
+    filled++;
+    autoAddState.totalForms++;
+  }
+
+  return { filled, skipped };
 }
 
 async function runTicketSizeTemplateLoop(batch, config, batchIndex, batchCount) {

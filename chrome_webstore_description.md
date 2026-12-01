@@ -33,6 +33,7 @@ Built for Calgary Co-op FMC department staff — but useful anywhere barcodes ha
 
 - **Batch entry** creates a batch named after your list, opens Add Signs → Item Library, then types each barcode, searches it, ticks the result, and adds it — one at a time, with live progress
 - **Template + TCO workflow** applies one sign template per UPC from the sheet's ticket size (or a single template for the whole batch), and sets each sign's price from the barcode's comment
+- **Per-UPC sign forms** store a Normal or Random Weight format with sale price, descriptions and bullets; the blue run applies the matching template and fills only the fields you entered, auto-converting Kg/lb when just one price is given
 - **Scrape UPCs** straight off the page you're on — consecutive UPC rows are pulled into the open list and it keeps following pages until the last row, with no UPC cap
 - **Short codes are held back** — UPCs with 5 digits or fewer are never searched on the site; they come back in a "Skipped UPCs" dialog, each with a one-click search so you can add it by hand
 - **Adjustable delay** so slower pages always finish loading, plus a stop button if you need to halt mid-run

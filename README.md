@@ -30,6 +30,17 @@ A Chrome Extension (Manifest V3) for retail and store employees to store, organi
 - Unknown sizes and rows with a blank size never abort the run: they are reported and skipped
 - Every TCO XPath, the per-UPC apply button, the size → template map, and the size → sale price field map is configurable in Settings, ordered and labelled by the click each one performs
 
+### Sign Forms (Blue Button)
+- Every barcode row has a form icon; open it to save a sign form for that UPC
+- Pick a format: **Normal (N)** for sizes `12`, `1`, `4`, `9`, `i9`, or **Random Weight (R)** for `r1`, `r4`, `r9`; the ticket-size dropdown then shows only that group
+- N fields: Sale Price, Desc 1-3, Bullet 1-3. R fields: Sale/Kg, Sale/lb(or)g, Desc 1-3, Bullet 1-3
+- Empty form fields are skipped. If every field is empty, blue ignores the UPC
+- For R, filling only one price auto-fills the other with the 2.20462 Kg/lb conversion (2 decimals); filling both keeps the exact values
+- The blue button adds every UPC as before, then opens the created batch and, for each form UPC, applies its form template card and fills the non-empty fields
+- The form template card map ships empty in Settings until its XPaths are filled in; a missing template skips that UPC
+- Forms sync to the cloud in the `barcode_forms` table and survive list moves/restores
+- Yellow TCO automation and the uploaded New/Reduce-price and Ticket Size flows are unchanged
+
 ### Category Organization
 - Create, rename, and delete categories (e.g., "Dairy", "Produce")
 - Click the list name to rename it; each sidebar row has its own trash icon
@@ -80,6 +91,8 @@ Barcode_saver/
 ├── manifest.json        # Chrome Extension manifest (v3)
 ├── background.js        # Service worker -- enables side panel on icon click
 ├── content.js           # Page automation -- overlay + auto-add barcode engine
+├── tco-utils.js         # TCO comment/ticket-size helpers
+├── form-utils.js        # Sign-form groups, validation and Kg/lb conversion
 ├── popup.html           # Main UI (rendered in Chrome side panel)
 ├── popup.js             # Core application logic (state, rendering, UI events)
 ├── popup.css            # Dark theme styling, animations, layout
@@ -159,6 +172,20 @@ Stored under `"barcodeData"` in `chrome.storage.local`:
 | `barcode_value` | string | The barcode this comment belongs to |
 | `comment` | string | The comment text (max 250 chars) |
 | `updated_at` | timestamp | Last update time |
+
+**`barcode_forms`**
+
+| Column | Type | Description |
+|---|---|---|
+| `id` | PK | Auto-generated row ID |
+| `store_id` | FK -> stores.id | Owning store |
+| `barcode_value` | string | The barcode this form belongs to |
+| `format` | string | `N` or `R` |
+| `ticket_size` | string | Selected size (`12`, `1`, `4`, `9`, `i9`, `r1`, `r4`, `r9`) |
+| `fields` | JSONB | Price, description and bullet values |
+| `updated_at` | timestamp | Last update time |
+
+> Apply `supabase/migrations/20261130000001_create_barcode_forms.sql` before using forms across devices.
 
 ### Sync Strategy
 
