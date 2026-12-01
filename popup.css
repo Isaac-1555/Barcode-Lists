@@ -23,7 +23,7 @@ body {
 
 .sidebar {
   min-width: 100px;
-  max-width: 200px;
+  max-width: 240px;
   width: auto;
   background: #111113;
   border-right: 1px solid #2a2a2e;
@@ -76,8 +76,8 @@ body {
 #categoryList li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 6px;
+  padding: 8px 8px;
   border-radius: 6px;
   font-size: 13px;
   cursor: pointer;
@@ -91,6 +91,30 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.category-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  opacity: 0.45;
+  color: #a1a1aa;
+  cursor: pointer;
+  transition: opacity 0.2s, color 0.2s, background 0.2s;
+}
+
+.category-delete:hover {
+  opacity: 1;
+  color: #f87171;
+  background: #3b1f1f;
+}
+
+.category-delete svg {
+  stroke: currentColor;
 }
 
 .category-checkbox {
@@ -186,13 +210,14 @@ body {
   border-bottom-color: #71717a;
 }
 
-.header-buttons {
+.action-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   flex-shrink: 0;
 }
 
-.header-buttons button {
+.action-row button {
   height: 30px;
   width: 30px;
   padding: 0;
@@ -207,16 +232,39 @@ body {
   justify-content: center;
 }
 
-.header-buttons button:hover {
+.action-row button:hover {
   background: #3f3f46;
 }
 
-#deleteCategoryBtn {
-  background: #3b1f1f;
+.action-row button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
-#deleteCategoryBtn:hover {
+#clearCopiedBtn {
+  background: #581c87;
+  color: #e9d5ff;
+}
+
+#clearCopiedBtn:hover {
+  background: #7e22ce;
+  color: #ffffff;
+}
+
+#importantCategoryBtn {
+  background: #3b1f1f;
+  color: #f87171;
+}
+
+#importantCategoryBtn:hover {
   background: #7f1d1d;
+  color: #fca5a5;
+}
+
+#importantCategoryBtn.active {
+  background: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(220, 38, 38, 0.8);
 }
 
 #batchAddBtn {
@@ -311,27 +359,6 @@ body {
   color: #71717a;
 }
 
-.input-row button {
-  height: 36px;
-  width: 60px;
-  padding: 0;
-  border-radius: 6px;
-  border: none;
-  background: #27272a;
-  color: #e4e4e7;
-  cursor: pointer;
-  font-size: 12px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.input-row button.icon-btn-sm {
-  width: 30px;
-  height: 30px;
-}
-
 .icon-btn-sm {
   width: 30px;
   height: 30px;
@@ -368,10 +395,6 @@ body {
 
 #scrapeUpcBtn svg {
   stroke: currentColor;
-}
-
-.input-row button:hover {
-  background: #3f3f46;
 }
 
 #barcodeList {

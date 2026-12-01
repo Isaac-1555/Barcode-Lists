@@ -43,6 +43,7 @@ let state = {
   comments: {},
   active: null,
   insertedBarcodes: {},
+  clearedInserted: {},
   unopenedCategories: {},
   importantCategories: {}
 };
@@ -62,6 +63,80 @@ const UNDO_STACK_LIMIT = 50;
 
 // UPCs with this many digits or fewer are not sent to the website batch
 const SHORT_UPC_MAX_DIGITS = 5;
+
+// Purple "searched" markers are stored per list locally. Saved data from older
+// versions and the remote copied_barcodes table are flat (barcode -> true).
+function normalizeInsertedBarcodes(raw, categories, cleared) {
+  const nested = {};
+  if (!raw || typeof raw !== "object") return nested;
+
+  const isFlat = Object.values(raw).every(v => v === true || v === false);
+  if (!isFlat) {
+    Object.entries(raw).forEach(([name, map]) => {
+      if (!map || typeof map !== "object") return;
+      const suppressed = (cleared && cleared[name]) || {};
+      const codes = {};
+      Object.keys(map).forEach(code => {
+        if (map[code] && !suppressed[code]) codes[code] = true;
+      });
+      if (Object.keys(codes).length > 0) nested[name] = codes;
+    });
+    return nested;
+  }
+
+  Object.keys(categories || {}).forEach(name => {
+    const suppressed = (cleared && cleared[name]) || {};
+    const codes = (categories[name] || []).filter(code => raw[code] && !suppressed[code]);
+    if (codes.length > 0) {
+      nested[name] = {};
+      codes.forEach(code => { nested[name][code] = true; });
+    }
+  });
+  return nested;
+}
+
+function isBarcodeInserted(code, listName) {
+  const name = listName || state.active;
+  if (!name) return false;
+  const map = state.insertedBarcodes[name];
+  return !!(map && map[code]);
+}
+
+function setBarcodeInserted(code, listName, inserted, suppress) {
+  const name = listName || state.active;
+  if (!name) return;
+
+  if (inserted) {
+    if (!state.insertedBarcodes[name]) state.insertedBarcodes[name] = {};
+    state.insertedBarcodes[name][code] = true;
+    if (state.clearedInserted[name]) {
+      delete state.clearedInserted[name][code];
+      if (Object.keys(state.clearedInserted[name]).length === 0) delete state.clearedInserted[name];
+    }
+    return;
+  }
+
+  const map = state.insertedBarcodes[name];
+  if (map) {
+    delete map[code];
+    if (Object.keys(map).length === 0) delete state.insertedBarcodes[name];
+  }
+  if (suppress) {
+    if (!state.clearedInserted[name]) state.clearedInserted[name] = {};
+    state.clearedInserted[name][code] = true;
+  }
+}
+
+function isBarcodeMarkedAnywhere(code) {
+  return Object.values(state.insertedBarcodes || {}).some(map => map && map[code]);
+}
+
+function unmarkInsertedBarcode(code, listName) {
+  setBarcodeInserted(code, listName, false);
+  if (isOnlineMode && session && !isBarcodeMarkedAnywhere(code)) {
+    unmarkBarcodeCopied(session, code).catch(console.error);
+  }
+}
 
 document.addEventListener("DOMContentLoaded", async () => {
   chrome.action.setBadgeText({ text: "" }).catch(() => {});
@@ -129,7 +204,7 @@ async function initApp() {
       state.categoryOrder = remoteState.categoryOrder;
       state.categories = remoteState.categories;
       state.comments = remoteState.comments;
-      state.insertedBarcodes = remoteState.insertedBarcodes;
+      state.insertedBarcodes = normalizeInsertedBarcodes(remoteState.insertedBarcodes, state.categories, state.clearedInserted);
       state.importantCategories = remoteState.importantCategories;
       state.active = remoteState.active;
       if (previousActive && remoteState.categoryOrder.includes(previousActive)) {
@@ -159,7 +234,7 @@ async function loadRemoteData() {
     state.categoryOrder = remoteState.categoryOrder;
     state.categories = remoteState.categories;
     state.comments = remoteState.comments;
-    state.insertedBarcodes = remoteState.insertedBarcodes;
+    state.insertedBarcodes = normalizeInsertedBarcodes(remoteState.insertedBarcodes, state.categories, state.clearedInserted);
     state.importantCategories = remoteState.importantCategories;
     state.active = remoteState.active;
     if (previousActive && remoteState.categoryOrder.includes(previousActive)) {
@@ -280,7 +355,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     showSkippedCodesIfAny();
   }
   if (msg.type === "SEARCH_BARCODE_DONE") {
-    markInserted(msg.barcode);
+    markInserted(msg.barcode, msg.listName);
     showToast("Searched: " + msg.barcode);
     if (document.getElementById("skippedModal").style.display === "flex") {
       renderSkippedCodes();
@@ -312,7 +387,8 @@ async function loadState() {
     state.categories = saved.categories || {};
     state.comments = saved.comments || {};
     state.active = saved.active || null;
-    state.insertedBarcodes = saved.insertedBarcodes || {};
+    state.clearedInserted = saved.clearedInserted || {};
+    state.insertedBarcodes = normalizeInsertedBarcodes(saved.insertedBarcodes || {}, state.categories, state.clearedInserted);
     state.unopenedCategories = saved.unopenedCategories || {};
     state.importantCategories = saved.importantCategories || {};
   }
@@ -379,6 +455,7 @@ function saveState() {
       comments: state.comments,
       active: state.active,
       insertedBarcodes: state.insertedBarcodes,
+      clearedInserted: state.clearedInserted,
       unopenedCategories: state.unopenedCategories,
       importantCategories: state.importantCategories
     }
@@ -436,8 +513,11 @@ function deleteCategory(name) {
   if (!confirm("Delete this category? It will go to the trash bin.")) return;
 
   const deletedName = name;
+  const wasActive = state.active === deletedName;
   const barcodes = state.categories[deletedName] || [];
   const important = !!state.importantCategories[deletedName];
+  const inserted = { ...(state.insertedBarcodes[deletedName] || {}) };
+  const cleared = { ...(state.clearedInserted[deletedName] || {}) };
   const movedComments = {};
   barcodes.forEach(b => {
     if (state.comments && state.comments[b]) {
@@ -451,6 +531,8 @@ function deleteCategory(name) {
     barcodes,
     comments: movedComments,
     important,
+    inserted,
+    cleared,
     deletedAt: new Date().toISOString()
   });
   saveTrash();
@@ -458,8 +540,11 @@ function deleteCategory(name) {
   delete state.categories[deletedName];
   delete state.unopenedCategories[deletedName];
   delete state.importantCategories[deletedName];
+  delete state.insertedBarcodes[deletedName];
+  delete state.clearedInserted[deletedName];
   state.categoryOrder = state.categoryOrder.filter(n => n !== deletedName);
-  state.active = state.categoryOrder[0] || null;
+  selectedBatches = selectedBatches.filter(n => n !== deletedName);
+  if (wasActive) state.active = state.categoryOrder[0] || null;
   saveAndSync();
   if (isOnlineMode && session) {
     clearCategoryRemote(session, deletedName).catch(console.error);
@@ -497,6 +582,12 @@ function restoreCategory(index) {
   }
   if (entry.important) {
     state.importantCategories[name] = true;
+  }
+  if (entry.inserted && Object.keys(entry.inserted).length > 0) {
+    state.insertedBarcodes[name] = { ...entry.inserted };
+  }
+  if (entry.cleared && Object.keys(entry.cleared).length > 0) {
+    state.clearedInserted[name] = { ...entry.cleared };
   }
   saveAndSync();
 
@@ -650,6 +741,14 @@ function renameCategory(oldName, newName) {
     state.importantCategories[newName] = true;
     delete state.importantCategories[oldName];
   }
+  if (state.insertedBarcodes[oldName]) {
+    state.insertedBarcodes[newName] = state.insertedBarcodes[oldName];
+    delete state.insertedBarcodes[oldName];
+  }
+  if (state.clearedInserted[oldName]) {
+    state.clearedInserted[newName] = state.clearedInserted[oldName];
+    delete state.clearedInserted[oldName];
+  }
   state.categoryOrder = state.categoryOrder.map(n => n === oldName ? newName : n);
   state.active = newName;
   saveAndSync();
@@ -711,11 +810,10 @@ function addBarcode(value) {
   }
 
   list.push(value);
-  delete state.insertedBarcodes[value];
+  unmarkInsertedBarcode(value, state.active);
   saveAndSync();
   if (isOnlineMode && session) {
     addBarcodeRemote(session, state.active, value).catch(console.error);
-    unmarkBarcodeCopied(session, value).catch(console.error);
   }
   render();
 }
@@ -728,7 +826,7 @@ function removeBarcode(value) {
   if (index === -1) return;
 
   state.categories[category] = list.filter(v => v !== value);
-  delete state.insertedBarcodes[value];
+  unmarkInsertedBarcode(value, category);
 
   undoStack.push({ category, value, index });
   if (undoStack.length > UNDO_STACK_LIMIT) {
@@ -738,7 +836,6 @@ function removeBarcode(value) {
   saveAndSync();
   if (isOnlineMode && session) {
     removeBarcodeRemote(session, category, value).catch(console.error);
-    unmarkBarcodeCopied(session, value).catch(console.error);
   }
   render();
 }
@@ -753,12 +850,11 @@ function undoLastDelete() {
 
   const index = Math.min(entry.index, list.length);
   list.splice(index, 0, entry.value);
-  delete state.insertedBarcodes[entry.value];
+  unmarkInsertedBarcode(entry.value, entry.category);
 
   saveAndSync();
   if (isOnlineMode && session) {
     addBarcodeRemote(session, entry.category, entry.value).catch(console.error);
-    unmarkBarcodeCopied(session, entry.value).catch(console.error);
   }
   render();
 
@@ -770,8 +866,10 @@ function undoLastDelete() {
   return true;
 }
 
-function markInserted(code) {
-  state.insertedBarcodes[code] = true;
+function markInserted(code, listName) {
+  const name = listName && state.categories[listName] ? listName : state.active;
+  if (!name) return;
+  setBarcodeInserted(code, name, true);
   saveState();
   if (isOnlineMode && session) {
     copyBarcodeRemote(session, code).catch(console.error);
@@ -823,6 +921,16 @@ function renderCategories() {
     label.textContent = name;
     li.appendChild(label);
 
+    const deleteBtn = document.createElement("span");
+    deleteBtn.className = "category-delete";
+    deleteBtn.title = "Delete list";
+    deleteBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`;
+    deleteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      deleteCategory(name);
+    });
+    li.appendChild(deleteBtn);
+
     if (name === state.active) {
       li.classList.add("active");
     }
@@ -857,6 +965,77 @@ function renderCategories() {
 
   document.getElementById("categoryName").value = state.active || "";
   renderBatchCount();
+  updateImportantButton();
+}
+
+function updateImportantButton() {
+  const btn = document.getElementById("importantCategoryBtn");
+  if (!btn) return;
+
+  const isImportant = !!state.active && !!state.importantCategories[state.active];
+  btn.classList.toggle("active", isImportant);
+  btn.disabled = !state.active;
+  btn.title = !state.active
+    ? "Open a list first"
+    : isImportant
+      ? "Remove important flag"
+      : "Mark list important";
+}
+
+function toggleActiveListImportant() {
+  const name = state.active;
+  if (!name) {
+    showToast("Open a list first");
+    return;
+  }
+
+  const makeImportant = !state.importantCategories[name];
+  if (makeImportant) {
+    state.importantCategories[name] = true;
+  } else {
+    delete state.importantCategories[name];
+  }
+
+  saveAndSync();
+  if (isOnlineMode && session) {
+    if (makeImportant) {
+      markCategoryImportant(session, name).catch(console.error);
+    } else {
+      unmarkCategoryImportant(session, name).catch(console.error);
+    }
+  }
+
+  render();
+  showToast(makeImportant ? `"${name}" marked important` : `"${name}" no longer important`);
+}
+
+function clearActiveListMarkers() {
+  const name = state.active;
+  if (!name) {
+    showToast("Open a list first");
+    return;
+  }
+
+  const markers = state.insertedBarcodes[name] || {};
+  const codes = Object.keys(markers);
+  if (codes.length === 0) {
+    showToast("No purple markers in this list");
+    return;
+  }
+
+  codes.forEach(code => setBarcodeInserted(code, name, false, true));
+  saveState();
+  render();
+
+  if (isOnlineMode && session) {
+    codes.forEach(code => {
+      if (!isBarcodeMarkedAnywhere(code)) {
+        unmarkBarcodeCopied(session, code).catch(console.error);
+      }
+    });
+  }
+
+  showToast(`Cleared ${codes.length} marker${codes.length === 1 ? "" : "s"}`);
 }
 
 function renderBatchCount() {
@@ -934,7 +1113,7 @@ function renderBarcodes() {
 
     const span = document.createElement("span");
     span.textContent = code;
-    if (state.insertedBarcodes[code]) {
+    if (isBarcodeInserted(code)) {
       span.classList.add("inserted");
     }
 
@@ -1042,10 +1221,8 @@ function setupEventListeners() {
     nameInput.select();
   };
 
-  document.getElementById("renameCategoryBtn").onclick = () => {
-    nameInput.focus();
-    nameInput.select();
-  };
+  document.getElementById("clearCopiedBtn").onclick = clearActiveListMarkers;
+  document.getElementById("importantCategoryBtn").onclick = toggleActiveListImportant;
 
   nameInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
@@ -1061,15 +1238,12 @@ function setupEventListeners() {
     commitCategoryRename();
   });
 
-  document.getElementById("deleteCategoryBtn").onclick = () => {
-    deleteCategory(state.active);
-  };
-
   document.getElementById("barcodeInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
       const input = document.getElementById("barcodeInput");
-      const list = state.categories[state.active] || [];
+      const activeName = state.active;
+      const list = state.categories[activeName] || [];
       const toAdd = [];
       let skipped = 0;
 
@@ -1090,13 +1264,12 @@ function setupEventListeners() {
       if (toAdd.length > 0) {
         toAdd.forEach(value => {
           list.push(value);
-          delete state.insertedBarcodes[value];
+          unmarkInsertedBarcode(value, activeName);
         });
         saveAndSync();
         if (isOnlineMode && session) {
           toAdd.forEach(value => {
-            addBarcodeRemote(session, state.active, value).catch(console.error);
-            unmarkBarcodeCopied(session, value).catch(console.error);
+            addBarcodeRemote(session, activeName, value).catch(console.error);
           });
         }
         render();
@@ -1591,10 +1764,9 @@ function addSelectedBarcodes() {
       }
     }
     barcodes.forEach(b => {
-      delete state.insertedBarcodes[b];
+      unmarkInsertedBarcode(b, tableName);
       if (isOnlineMode && session) {
         addBarcodeRemote(session, tableName, b).catch(console.error);
-        unmarkBarcodeCopied(session, b).catch(console.error);
       }
     });
     state.categories[tableName].push(...barcodes);
@@ -1754,7 +1926,8 @@ async function scrapeUpcRowsFromSite() {
 }
 
 function addScrapedUpcs(values, pages) {
-  const list = state.categories[state.active];
+  const activeName = state.active;
+  const list = state.categories[activeName];
   if (!list) {
     showToast("Open a list first");
     return;
@@ -1783,13 +1956,12 @@ function addScrapedUpcs(values, pages) {
 
   toAdd.forEach(code => {
     list.push(code);
-    delete state.insertedBarcodes[code];
+    unmarkInsertedBarcode(code, activeName);
   });
   saveAndSync();
   if (isOnlineMode && session) {
     toAdd.forEach(code => {
-      addBarcodeRemote(session, state.active, code).catch(console.error);
-      unmarkBarcodeCopied(session, code).catch(console.error);
+      addBarcodeRemote(session, activeName, code).catch(console.error);
     });
   }
   render();
@@ -1808,6 +1980,7 @@ async function searchBarcodeInSite(code) {
     await chrome.tabs.sendMessage(tab.id, {
       type: "SEARCH_BARCODE",
       barcode: code,
+      listName: state.active,
       config: autoAddConfig
     });
   } catch (err) {
@@ -1891,7 +2064,7 @@ function renderSkippedCodes() {
   const showList = new Set(skippedShortCodes.map(s => s.list)).size > 1;
 
   skippedShortCodes.forEach((entry) => {
-    const done = !!state.insertedBarcodes[entry.code];
+    const done = isBarcodeInserted(entry.code, entry.list);
 
     const item = document.createElement("div");
     item.className = "skipped-item";

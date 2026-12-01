@@ -547,7 +547,13 @@ async function syncToRemote(session, state) {
   if (copiedBarcodesResponse.ok) {
     const allCopied = await copiedBarcodesResponse.json();
     const existingCopied = allCopied.map(r => r.barcode_value);
-    const currentCopied = Object.keys(state.insertedBarcodes || {});
+    const currentCopied = [...new Set(
+      Object.entries(state.insertedBarcodes || {}).flatMap(([key, value]) =>
+        value && typeof value === "object"
+          ? Object.keys(value).filter(code => value[code])
+          : value === true ? [key] : []
+      )
+    )];
     const toUncopy = existingCopied.filter(v => !currentCopied.includes(v));
     const toCopy = currentCopied.filter(v => !existingCopied.includes(v));
 

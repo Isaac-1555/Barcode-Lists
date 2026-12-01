@@ -17,7 +17,8 @@ Built for Calgary Co-op FMC department staff — but useful anywhere barcodes ha
 - **Type or paste a barcode** and it's saved instantly — numeric validation and duplicate detection are automatic
 - **Organize by list** (Dairy, Produce, Frozen, Managers' Specials…) and drag to reorder them
 - **Add notes up to 250 characters** to any barcode — "on sale 2/$5", "check date code", "TCO price 4.99"
-- **Priority lists glow red** when management shares an important list, so nothing gets missed
+- **Priority lists glow red** when management shares an important list, or toggle the red exclamation button to mark the open list important yourself
+- **Purple search markers** show which UPCs you've already searched; the purple eraser clears them for the open list only
 - **Delete by mistake?** Press Ctrl+Z (⌘+Z on macOS) and the barcode returns to its exact spot, comment and all
 - **Copy any barcode** with one click, or search it on your site with another
 - **Full trash bin** for deleted lists, with restore and permanent delete
@@ -32,7 +33,7 @@ Built for Calgary Co-op FMC department staff — but useful anywhere barcodes ha
 
 - **Batch entry** creates a batch named after your list, opens Add Signs → Item Library, then types each barcode, searches it, ticks the result, and adds it — one at a time, with live progress
 - **Template + TCO workflow** applies one sign template per UPC from the sheet's ticket size (or a single template for the whole batch), and sets each sign's price from the barcode's comment
-- **Scrape UPCs** straight off the page you're on — consecutive UPC rows are pulled into the open list and stop automatically at the last row
+- **Scrape UPCs** straight off the page you're on — consecutive UPC rows are pulled into the open list and it keeps following pages until the last row, with no UPC cap
 - **Short codes are held back** — UPCs with 5 digits or fewer are never searched on the site; they come back in a "Skipped UPCs" dialog, each with a one-click search so you can add it by hand
 - **Adjustable delay** so slower pages always finish loading, plus a stop button if you need to halt mid-run
 

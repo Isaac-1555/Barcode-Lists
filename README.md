@@ -32,8 +32,10 @@ A Chrome Extension (Manifest V3) for retail and store employees to store, organi
 
 ### Category Organization
 - Create, rename, and delete categories (e.g., "Dairy", "Produce")
+- Click the list name to rename it; each sidebar row has its own trash icon
 - Drag-and-drop category reordering via HTML5 drag events
 - Sidebar navigation with active category highlighting
+- Red exclamation button toggles the active list's important flag (bright red when on, dim red when off)
 
 ### Barcode Comments
 - Add a short note to any barcode (max 250 characters)
@@ -45,8 +47,9 @@ A Chrome Extension (Manifest V3) for retail and store employees to store, organi
 - Click the green note button next to the upload icon to copy UPCs off the active tab's page
 - Reads `SignView-row-0-upc`, `SignView-row-1-upc`, ... incrementing until a row is missing or blank, then stops
 - Numbers only; full value kept (no check-digit strip); duplicates and values already in the list are skipped
-- Follows pagination automatically: after each page it clicks `SignView-page-link-right` and keeps going until that link is disabled, stopping at 100 pages / 2000 UPCs
+- Follows pagination automatically: after each page it clicks `SignView-page-link-right` and keeps going until that link is disabled; there is no UPC or page cap
 - Page-N rows keep counting up (`SignView-row-20-upc` onward), so progress is detected by waiting for the next expected row index to appear
+- Purple eraser button clears the purple "searched" markers for the open list only
 
 ### Excel Import
 - Upload `.xlsx`/`.xls` files; the extension finds the column headed "UPC", strips all spaces and non-numeric characters, and extracts the barcode numbers
@@ -214,11 +217,20 @@ There is no build step. The extension loads directly from source.
 ### Auto-Adding Barcodes
 1. Open the external site in a browser tab (the side panel must be on the same window)
 2. In Settings, verify the four XPath selectors: search box, search button, result checkbox, add button
-3. Click the **play button** in the list header to start; it toggles to **stop** while running
+3. Click the **blue sparkles / yellow broom button** in the button row to start; it toggles to **stop** while running
 4. For each barcode the extension types it, searches, checks the result, and clicks add before moving to the next
 5. UPCs with 5 digits or fewer are skipped (never searched on the site) and listed in a closable **Skipped UPCs** dialog when the run ends, with a search button per UPC so it can be added by hand
 
 ## Changelog
+
+### 7.20
+- Green scrape button now adds every UPC across the batch; the 2000-UPC and 100-page caps are gone
+- Rename button removed; clicking the list name still edits it
+- Upload, green scrape, blue/yellow automation, clear, and important buttons moved into one button row below the barcode input
+- Delete-list button moved from the header to a trash icon on each sidebar row
+- New purple eraser button clears purple search markers for the open list only
+- New red exclamation button toggles the active list's important flag (bright red when on, dim red when off)
+- Purple markers are stored per list locally; legacy and remote markers migrate to every list that contains the barcode
 
 ### 7.19
 - Ticket-size runs no longer reload the batch page: the reload is now only used for legacy batch-template runs, which removes the flaky resume step

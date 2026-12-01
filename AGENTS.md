@@ -29,13 +29,14 @@ No build, no bundler, no package manager.
 
 **Sync Strategy**: `syncToRemote()` uses delete-all-then-reinsert. It deletes all remote barcodes for a store, then re-inserts the full local state. Not incremental—full replacement each time.
 
-**Important Lists (Red Glow)**: Categories can be marked as "important" via the `important_categories` Supabase table. When the companion app sends a list marked as important, it inserts a row into `important_categories(store_id, category_name)` alongside writing barcodes to the `barcodes` table. The extension fetches these during `syncFromRemote()` via `syncImportantCategories()` and stores them in `state.importantCategories`. Important categories display a permanent red pulsing glow until the category is deleted. The extension never writes to `important_categories` — it's write-only from the companion app, read-only from the extension.
+**Important Lists (Red Glow)**: Categories can be marked as "important" via the `important_categories` Supabase table. When the companion app sends a list marked as important, it inserts a row into `important_categories(store_id, category_name)` alongside writing barcodes to the `barcodes` table. The extension fetches these during `syncFromRemote()` via `syncImportantCategories()` and stores them in `state.importantCategories`. Important categories display a permanent red pulsing glow until the category is deleted. The red exclamation button in the main toolbar toggles the active list important (`toggleActiveListImportant()` → `markCategoryImportant()` / `unmarkCategoryImportant()`); it is bright red when on and dim red when off.
 
 **Auth**: Store-based auth (not user-based). Each store (e.g., "FMC07") is a separate account. Passwords are hashed with a DJB2-style hash (`simpleHash()` in supabase.js) before storage/transmission.
 
 **Data Model**:
 - Categories stored as `{ categoryName: [barcode1, barcode2, ...] }`
 - Comments stored separately as `{ barcodeValue: commentText }` (max 250 chars)
+- Purple "searched" markers stored per list as `{ categoryName: { barcodeValue: true } }`; legacy flat maps and the remote store-wide `copied_barcodes` table are expanded to every list that contains the code. Explicit clears are remembered in `state.clearedInserted` so a store-wide remote flag cannot re-purple a cleared list until the barcode is searched again.
 - Local state key: `"barcodeData"` in `chrome.storage.local`
 - Session stored in `chrome.storage.session` (auto-clears on browser close)
 
@@ -45,7 +46,11 @@ No build, no bundler, no package manager.
 
 **Deleting a barcode**: Call `removeBarcode(value)` — pushes `{ category, value, index }` onto the in-memory `undoStack` (max 50). Ctrl+Z / ⌘+Z calls `undoLastDelete()`, which re-inserts at the original index and re-adds remotely. Undo stack is not persisted; comments survive deletes, so undo restores them automatically.
 
-**Adding a category**: Call `createCategory(name)` — auto-sets as active category.
+**Adding a category**: Call `createCategory(name)` — auto-sets as active category. Each sidebar row has its own trash icon; deleting no longer uses a main-header button.
+
+**Clearing purple markers**: The purple eraser button calls `clearActiveListMarkers()` — deletes `state.insertedBarcodes[state.active]`, re-renders, and removes the store-wide remote copied flag for any code no longer marked in another list.
+
+**Toggling important**: The red exclamation button calls `toggleActiveListImportant()` for the active list and syncs the flag to `important_categories`.
 
 **Syncing changes**: Call `saveAndSync()` after any state mutation — saves locally first, then pushes to Supabase if online.
 
@@ -55,7 +60,7 @@ No build, no bundler, no package manager.
 
 **TCO modes**: A list is a TCO list when any barcode comment has a `TCO Price:` or `Ticket Size:` line (`TCOUtils.readCommentMeta()`). Comments are parsed line by line (`tco-utils.js`) so both labels coexist; `setBarcodeMeta()` merges a patch without dropping unrelated text. `startTcoBatchAdd()` sends `prices` and `ticketSizes` per UPC. If a batch has ticket sizes, `content.js` runs two passes. `runTicketSizeTemplateLoop()` — per UPC: search → select row → change template → click the mapped `div[1]` card element directly → click `tcoTicketSizeApplyXPath` (sign-edit `cui-button[2]`, fallback modal apply). Then `runTicketSizePriceLoop()` — per UPC: search → edit sign (`tcoEditSignXPath`) → fill the size's sale price field(s) from `tcoTicketSizePriceFields` → save → back to batch. Price fields: `1`/`4`/`9` → `#7079`, `12`/`i9` → `#7054`, `r1`/`r4`/`r9` → `#7098` and `#7099`; the second `r` field receives the price converted with `TCOUtils.convertKgToLb()` (÷ 2.20462, `toFixed(2)`). Blank ticket sizes get neither template nor price. Ticket-size batches open the batch breadcrumb and go straight into the passes — no `location.reload()` and no resume; only the legacy batch-template path still reloads (that resumed run waits for the batch page first). Every per-UPC step waits for its element and retries once before skipping, and `AUTO_TCO_DONE` reports template skips and price skips separately with a reason when nothing was applied. Legacy batches keep `applyTcoTemplate()` + `runTcoEditLoop()` unchanged. Stored `tcoTicketSizeTemplates` entries still matching `TCOUtils.LEGACY_TICKET_SIZE_TEMPLATES` migrate to the new `div[1]` defaults on load; custom paths survive. Settings lists every XPath as a numbered step under its automation so debug order is visible.
 
-**Scraping UPCs from the active tab**: The green note button (`#scrapeUpcBtn`) sends `SCRAPE_UPC_ROWS` to `content.js`. `scrapeUpcRows()` walks `//*[@id="SignView-row-{i}-upc"]` from `i = 0`, stopping at the first missing element or blank value. It follows pagination in-place (SPA): after each page it clicks `//*[@id="SignView-page-link-right"]` (via `closestEnabled`) and waits for the next expected row index (`last + 1`) to appear — row IDs continue across pages, so identical content can't fake a page change. Stops when the right link is disabled/missing, after `UPC_PAGE_MAX = 100` pages, or at `UPC_ROW_MAX = 2000` UPCs. It replies with `SCRAPE_UPC_PROGRESS` per page and `SCRAPE_UPC_RESULT { upcs, rows, pages, aborted }`, and `addScrapedUpcs()` in popup.js merges digits-only UPCs into the active list with dedupe, then `saveAndSync()` + per-code `addBarcodeRemote()`. Tab is left on the last page.
+**Scraping UPCs from the active tab**: The green note button (`#scrapeUpcBtn`) sends `SCRAPE_UPC_ROWS` to `content.js`. `scrapeUpcRows()` walks `//*[@id="SignView-row-{i}-upc"]` from `i = 0`, stopping at the first missing element or blank value. It follows pagination in-place (SPA): after each page it clicks `//*[@id="SignView-page-link-right"]` (via `closestEnabled`) and waits for the next expected row index (`last + 1`) to appear — row IDs continue across pages, so identical content can't fake a page change. There is no row or page cap; it stops only when the right link is disabled/missing or a page fails to load. It replies with `SCRAPE_UPC_PROGRESS` per page and `SCRAPE_UPC_RESULT { upcs, rows, pages, aborted }`, and `addScrapedUpcs()` in popup.js merges digits-only UPCs into the active list with dedupe, then `saveAndSync()` + per-code `addBarcodeRemote()`. Tab is left on the last page.
 
 ## Important Patterns
 

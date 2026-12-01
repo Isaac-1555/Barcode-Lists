@@ -9,13 +9,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     startTcoBatches(msg.batches, msg.config);
   }
   if (msg.type === "SEARCH_BARCODE") {
-    searchBarcode(msg.barcode, msg.config);
+    searchBarcode(msg.barcode, msg.config, msg.listName);
   }
   if (msg.type === "AUTO_ADD_STOP") {
     stopAutoAdd();
   }
   if (msg.type === "SCRAPE_UPC_ROWS") {
-    scrapeUpcRows(msg.maxRows);
+    scrapeUpcRows();
   }
 });
 
@@ -108,8 +108,6 @@ function sendToExtension(msg) {
   }
 }
 
-const UPC_ROW_MAX = 2000;
-const UPC_PAGE_MAX = 100;
 const UPC_PAGE_WAIT_MS = 15000;
 const UPC_PAGER_RIGHT_XPATH = '//*[@id="SignView-page-link-right"]';
 
@@ -126,11 +124,11 @@ function readUpcAt(i) {
   return (raw || "").replace(/\D/g, "");
 }
 
-function scrapePageFrom(start, limit) {
+function scrapePageFrom(start) {
   const upcs = [];
   let last = start - 1;
 
-  for (let i = start; i < limit; i++) {
+  for (let i = start; ; i++) {
     const digits = readUpcAt(i);
     if (!digits) break;
     upcs.push(digits);
@@ -182,7 +180,7 @@ function waitForPageSettled(start, timeoutMs) {
     let prev = null;
     let stableSince = Date.now();
     const tick = () => {
-      const { upcs } = scrapePageFrom(start, UPC_ROW_MAX);
+      const { upcs } = scrapePageFrom(start);
       const sig = upcs.join(",");
       if (sig !== prev) {
         prev = sig;
@@ -197,14 +195,13 @@ function waitForPageSettled(start, timeoutMs) {
   });
 }
 
-async function scrapeUpcRows(maxRows) {
+async function scrapeUpcRows() {
   if (scrapeRunning) {
     sendToExtension({ type: "SCRAPE_UPC_RESULT", upcs: [], rows: 0, pages: 0, aborted: "Scrape already running" });
     return;
   }
   scrapeRunning = true;
 
-  const limit = Math.min(Number(maxRows) || UPC_ROW_MAX, UPC_ROW_MAX);
   const all = [];
   const seen = new Set();
   let start = 0;
@@ -212,8 +209,8 @@ async function scrapeUpcRows(maxRows) {
   let aborted = "";
 
   try {
-    for (let p = 0; p < UPC_PAGE_MAX; p++) {
-      const { upcs, last } = scrapePageFrom(start, limit);
+    for (let p = 0; ; p++) {
+      const { upcs, last } = scrapePageFrom(start);
       if (upcs.length === 0) {
         if (p > 0) aborted = `No rows on page ${p + 1}`;
         break;
@@ -229,10 +226,6 @@ async function scrapeUpcRows(maxRows) {
 
       sendToExtension({ type: "SCRAPE_UPC_PROGRESS", page: pages, count: all.length });
 
-      if (all.length >= limit) {
-        aborted = `Reached the ${limit} UPC limit`;
-        break;
-      }
       if (!pagerRightEnabled()) break;
 
       const nextStart = last + 1;
@@ -248,10 +241,6 @@ async function scrapeUpcRows(maxRows) {
       }
       await waitForPageSettled(nextStart, 5000);
       start = nextStart;
-    }
-
-    if (!aborted && pages >= UPC_PAGE_MAX) {
-      aborted = `Stopped after ${UPC_PAGE_MAX} pages`;
     }
   } catch (err) {
     aborted = "Scrape failed";
@@ -1093,7 +1082,7 @@ async function runAutoAddLoop(barcodes, config, batchName, batchIndex, batchCoun
   autoAddState.totalSkipped += skipped;
 }
 
-async function searchBarcode(barcode, config) {
+async function searchBarcode(barcode, config, listName) {
   const inputEl = getByXPath(config.searchInputXPath);
   if (!inputEl) {
     sendToExtension({ type: "SEARCH_BARCODE_ERROR", barcode, message: "Search box not found" });
@@ -1109,7 +1098,7 @@ async function searchBarcode(barcode, config) {
   }
   searchBtn.click();
 
-  sendToExtension({ type: "SEARCH_BARCODE_DONE", barcode });
+  sendToExtension({ type: "SEARCH_BARCODE_DONE", barcode, listName });
 }
 
 function stopAutoAdd() {
