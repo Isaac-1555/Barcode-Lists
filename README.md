@@ -37,7 +37,7 @@ A Chrome Extension (Manifest V3) for retail and store employees to store, organi
 - Empty form fields are skipped. If every field is empty, blue ignores the UPC
 - For R, filling only one price auto-fills the other with the 2.20462 Kg/lb conversion (2 decimals); filling both keeps the exact values
 - The blue button adds every UPC as before, then opens the created batch and, for each form UPC, applies its form template card and fills the non-empty fields
-- The form template card map ships empty in Settings until its XPaths are filled in; a missing template skips that UPC
+- The form template card map ships with a default XPath for all eight ticket sizes and is editable in Settings; a missing template skips that UPC
 - Forms sync to the cloud in the `barcode_forms` table and survive list moves/restores
 - Yellow TCO automation and the uploaded New/Reduce-price and Ticket Size flows are unchanged
 
@@ -249,6 +249,17 @@ There is no build step. The extension loads directly from source.
 5. UPCs with 5 digits or fewer are skipped (never searched on the site) and listed in a closable **Skipped UPCs** dialog when the run ends, with a search button per UPC so it can be added by hand
 
 ## Changelog
+
+### 7.22
+- Form ticket-size card XPaths now ship pre-mapped for all eight sizes (`12`, `1`, `4`, `9`, `i9`, `r1`, `r4`, `r9`), so the blue button can apply form templates without filling in Settings first
+- Saved form template maps merge with the new defaults: empty entries no longer shadow them, custom paths still win
+- Settings step 8 is pre-filled with the paths; any size left without a path still blocks or skips that UPC
+
+### 7.21
+- Every barcode row has a form icon; save a Normal (`12`, `1`, `4`, `9`, `i9`) or Random Weight (`r1`, `r4`, `r9`) sign form per UPC
+- Forms hold a sale price, up to three descriptions and three bullets; for Random Weight, entering one price fills the other with the 2.20462 Kg/lb conversion
+- The blue run applies each UPC's form template card, then fills only the non-empty fields and saves
+- Empty form fields are skipped, an all-empty form is ignored, and forms sync to the cloud in the `barcode_forms` table
 
 ### 7.20
 - Green scrape button now adds every UPC across the batch; the 2000-UPC and 100-page caps are gone

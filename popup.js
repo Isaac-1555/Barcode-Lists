@@ -28,7 +28,7 @@ const DEFAULT_AUTO_ADD_CONFIG = {
   tcoTicketSizeTemplates: { ...TCOUtils.TICKET_SIZE_TEMPLATES },
   tcoTicketSizePriceFields: TCOUtils.copyPriceFields(TCOUtils.TICKET_SIZE_PRICE_FIELDS),
   formFieldXPaths: FormUtils.copyFieldXPaths(),
-  formTicketSizeTemplates: {},
+  formTicketSizeTemplates: { ...FormUtils.TICKET_SIZE_TEMPLATES },
   delayMs: 1500,
   timeoutMs: 8000
 };
@@ -468,8 +468,16 @@ async function loadState() {
     }
     autoAddConfig.tcoTicketSizePriceFields = priceFields;
 
+    const savedFormTemplates = autoAddConfig.formTicketSizeTemplates || {};
+    const formTemplates = { ...DEFAULT_AUTO_ADD_CONFIG.formTicketSizeTemplates };
+    for (const [size, xpath] of Object.entries(savedFormTemplates)) {
+      if (!xpath || xpath === DEFAULT_AUTO_ADD_CONFIG.formTicketSizeTemplates[size]) continue;
+      formTemplates[size] = xpath;
+      templatesMigrated = true;
+    }
+    autoAddConfig.formTicketSizeTemplates = formTemplates;
+
     autoAddConfig.formFieldXPaths = FormUtils.copyFieldXPaths(autoAddConfig.formFieldXPaths);
-    autoAddConfig.formTicketSizeTemplates = autoAddConfig.formTicketSizeTemplates || {};
 
     if (migrated || templatesMigrated) {
       chrome.storage.local.set({ [autoAddStorageKey]: autoAddConfig });

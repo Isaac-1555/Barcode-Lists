@@ -7,6 +7,17 @@ const FormUtils = (() => {
   const ALL_SIZES = [...FORM_GROUPS.N, ...FORM_GROUPS.R];
   const KG_TO_LB = 2.20462;
 
+  const TICKET_SIZE_TEMPLATES = {
+    "12": '//*[@id="container"]/div[3]/ppr-card-component/div/div[1]',
+    "1": '//*[@id="container"]/div[12]/ppr-card-component/div/div[1]',
+    "4": '//*[@id="container"]/div[19]/ppr-card-component/div/div[1]',
+    "9": '//*[@id="container"]/div[26]/ppr-card-component/div/div[1]',
+    "i9": '//*[@id="container"]/div[29]/ppr-card-component/div/div[1]',
+    "r1": '//*[@id="container"]/div[10]/ppr-card-component/div/div[1]',
+    "r4": '//*[@id="container"]/div[17]/ppr-card-component/div/div[1]',
+    "r9": '//*[@id="container"]/div[24]/ppr-card-component/div/div[1]'
+  };
+
   const DEFAULT_FIELD_XPATHS = {
     N: {
       price: '//*[@id="6964"]',
@@ -141,6 +152,7 @@ const FormUtils = (() => {
   return {
     FORM_GROUPS,
     ALL_SIZES,
+    TICKET_SIZE_TEMPLATES,
     DEFAULT_FIELD_XPATHS,
     VALUE_KEYS,
     KG_TO_LB,
