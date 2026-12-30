@@ -1212,7 +1212,7 @@ function renderBarcodes() {
       toggleCommentInput(code, li);
     };
 
-    const hasForm = !FormUtils.isEmptyForm(state.forms && state.forms[code]);
+    const hasForm = Boolean(state.forms && state.forms[code]);
     const formBtn = document.createElement("span");
     formBtn.className = "form-icon-btn" + (hasForm ? " filled" : "");
     formBtn.title = hasForm ? "Edit sign form" : "Add sign form";
@@ -1383,17 +1383,21 @@ function saveBarcodeForm(code, form) {
   if (!state.forms) state.forms = {};
 
   const normalized = FormUtils.applyPriceConversion(form);
+  state.forms[code] = normalized;
 
-  if (FormUtils.isEmptyForm(normalized)) {
-    delete state.forms[code];
-    if (isOnlineMode && session) {
-      deleteForm(session, code).catch(console.error);
-    }
-  } else {
-    state.forms[code] = normalized;
-    if (isOnlineMode && session) {
-      saveForm(session, code, normalized).catch(console.error);
-    }
+  if (isOnlineMode && session) {
+    saveForm(session, code, normalized).catch(console.error);
+  }
+
+  saveState();
+  render();
+}
+
+function clearBarcodeForm(code) {
+  if (state.forms) delete state.forms[code];
+
+  if (isOnlineMode && session) {
+    deleteForm(session, code).catch(console.error);
   }
 
   saveState();
@@ -1406,14 +1410,14 @@ function saveFormFromModal() {
   const form = readFormModal();
   saveBarcodeForm(code, form);
   closeFormModal();
-  showToast(FormUtils.isEmptyForm(form) ? "Form cleared" : "Form saved");
+  showToast("Form saved");
 }
 
 function clearFormFromModal() {
   if (!formModalBarcode) return;
   if (!confirm("Clear this sign form?")) return;
   const code = formModalBarcode;
-  saveBarcodeForm(code, { format: "N", ticketSize: "12" });
+  clearBarcodeForm(code);
   closeFormModal();
   showToast("Form cleared");
 }
@@ -2383,7 +2387,7 @@ function renderSkippedCodes() {
   });
 }
 
-function getMissingXpaths(includeTco, hasTicketSizes, hasForms) {
+function getMissingXpaths(includeTco, hasTicketSizes, hasForms, hasFormFields) {
   const missing = [];
   if (!autoAddConfig.batchCreateButtonXPath) missing.push("create batch");
   if (!autoAddConfig.batchNameInputXPath) missing.push("batch name box");
@@ -2419,6 +2423,8 @@ function getMissingXpaths(includeTco, hasTicketSizes, hasForms) {
     if (!autoAddConfig.tcoChangeTemplateXPath) missing.push("change template");
     if (!autoAddConfig.tcoSelectRowXPath) missing.push("select sign row");
     if (!autoAddConfig.tcoTicketSizeApplyXPath) missing.push("apply form template");
+  }
+  if (hasFormFields) {
     if (!autoAddConfig.tcoEditSignXPath) missing.push("edit sign");
     if (!autoAddConfig.tcoSaveButtonXPath) missing.push("save button");
     if (!autoAddConfig.tcoBackToBatchXPath) missing.push("back to batch");
@@ -2440,7 +2446,7 @@ function attachFormsToBatches(batches) {
     const forms = {};
     batch.barcodes.forEach((code) => {
       const form = state.forms && state.forms[code];
-      if (!FormUtils.isEmptyForm(form)) {
+      if (form) {
         forms[code] = FormUtils.applyPriceConversion(form);
       }
     });
@@ -2501,8 +2507,11 @@ async function startBatchAdd() {
 
   const batches = attachFormsToBatches(baseBatches);
   const hasForms = batches.some(b => Object.keys(b.forms || {}).length > 0);
+  const hasFormFields = batches.some(b =>
+    Object.values(b.forms || {}).some(form => FormUtils.hasFormFields(form))
+  );
 
-  const missing = getMissingXpaths(false, false, hasForms);
+  const missing = getMissingXpaths(false, false, hasForms, hasFormFields);
   if (missing.length > 0) {
     showToast("Missing XPath: " + missing.join(", ") + ". Check Settings");
     return;

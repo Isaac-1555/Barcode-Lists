@@ -103,6 +103,10 @@ const FormUtils = (() => {
     return VALUE_KEYS[format].every((key) => String(form[key] || "").trim() === "");
   }
 
+  function hasFormFields(form) {
+    return !isEmptyForm(form);
+  }
+
   function roundPrice(value) {
     const number = parseFloat(value);
     if (!Number.isFinite(number)) return "";
@@ -162,6 +166,7 @@ const FormUtils = (() => {
     normalizeTicketSize,
     normalizeForm,
     isEmptyForm,
+    hasFormFields,
     kgToLb,
     lbToKg,
     applyPriceConversion,

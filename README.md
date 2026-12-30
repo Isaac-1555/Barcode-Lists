@@ -34,9 +34,10 @@ A Chrome Extension (Manifest V3) for retail and store employees to store, organi
 - Every barcode row has a form icon; open it to save a sign form for that UPC
 - Pick a format: **Normal (N)** for sizes `12`, `1`, `4`, `9`, `i9`, or **Random Weight (R)** for `r1`, `r4`, `r9`; the ticket-size dropdown then shows only that group
 - N fields: Sale Price, Desc 1-3, Bullet 1-3. R fields: Sale/Kg, Sale/lb(or)g, Desc 1-3, Bullet 1-3
-- Empty form fields are skipped. If every field is empty, blue ignores the UPC
+- Empty form fields are skipped. Saving with every field empty saves a template-only form: blue applies its ticket-size template card and skips the sign-edit/text-fill pass for that UPC
 - For R, filling only one price auto-fills the other with the 2.20462 Kg/lb conversion (2 decimals); filling both keeps the exact values
 - The blue button adds every UPC as before, then opens the created batch and, for each form UPC, applies its form template card and fills the non-empty fields
+- Clear Form deletes the saved form locally and from the cloud
 - The form template card map ships with a default XPath for all eight ticket sizes and is editable in Settings; a missing template skips that UPC
 - Forms sync to the cloud in the `barcode_forms` table and survive list moves/restores
 - Yellow TCO automation and the uploaded New/Reduce-price and Ticket Size flows are unchanged
@@ -249,6 +250,12 @@ There is no build step. The extension loads directly from source.
 5. UPCs with 5 digits or fewer are skipped (never searched on the site) and listed in a closable **Skipped UPCs** dialog when the run ends, with a search button per UPC so it can be added by hand
 
 ## Changelog
+
+### 7.23
+- Saving a sign form with only a format/ticket size selected now persists as a template-only form, no text boxes required
+- Template-only forms show the filled form icon, sync to the cloud, and apply their ticket-size template during blue runs without opening the sign edit or counting as a form skip
+- Blue XPath validation only requires edit/save/back and form field XPaths when at least one form has text values
+- Clear Form still deletes the form locally and remotely
 
 ### 7.22
 - Form ticket-size card XPaths now ship pre-mapped for all eight sizes (`12`, `1`, `4`, `9`, `i9`, `r1`, `r4`, `r9`), so the blue button can apply form templates without filling in Settings first

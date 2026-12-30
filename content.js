@@ -886,8 +886,6 @@ async function runFormFieldsLoop(batch, config, batchIndex, batchCount, skipCode
     const fields = FormUtils.buildFieldList(normalized, fieldMap);
 
     if (fields.length === 0) {
-      skipped++;
-      autoAddState.totalFormSkipped++;
       continue;
     }
 

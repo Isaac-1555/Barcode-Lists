@@ -43,6 +43,11 @@ test("isEmptyForm ignores format, size and whitespace", () => {
   assert.equal(FormUtils.isEmptyForm({ format: "N", ticketSize: "4", bullet2: "Save" }), false);
 });
 
+test("hasFormFields distinguishes template-only forms from value forms", () => {
+  assert.equal(FormUtils.hasFormFields({ format: "N", ticketSize: "4" }), false);
+  assert.equal(FormUtils.hasFormFields({ format: "R", ticketSize: "r9", priceKg: "10" }), true);
+});
+
 test("random weight converts the missing price field", () => {
   const fromKg = FormUtils.applyPriceConversion({ format: "R", ticketSize: "r9", priceKg: "10" });
   assert.equal(fromKg.priceLb, "4.54");
