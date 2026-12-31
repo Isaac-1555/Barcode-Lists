@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Barcode Lists — Standard Operating Procedure v1.2</title>
+<style>
+  :root {
+    --red: #b01e2e;
+    --red-dark: #8c1824;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #d1d5db;
+  }
+  @page { size: A4; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    font-size: 10.3pt;
+    line-height: 1.5;
+  }
+  .doc { padding: 0; }
+
+  /* ── cover band ─────────────────────────────── */
+  .band {
+    background: linear-gradient(120deg, var(--red-dark), var(--red) 60%, #d13447);
+    color: #fff;
+    padding: 26px 34px 22px;
+  }
+  .band .kicker { font-size: 9.5pt; letter-spacing: 2.5px; text-transform: uppercase; opacity: .85; font-weight: 700; }
+  .band h1 { margin: 6px 0 4px; font-size: 27pt; line-height: 1.1; }
+  .band .sub { font-size: 11pt; opacity: .92; margin: 0; }
+  .meta-strip {
+    display: table; width: 100%; border-collapse: collapse;
+    background: #fff; border-bottom: 3px solid var(--red);
+  }
+  .meta-strip .cell { display: table-cell; padding: 9px 14px; border-right: 1px solid #eee; font-size: 8.8pt; vertical-align: top; }
+  .meta-strip .cell:last-child { border-right: 0; }
+  .meta-strip .lab { display: block; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; font-size: 7.6pt; font-weight: 700; margin-bottom: 2px; }
+  .meta-strip .val { font-weight: 700; color: #111827; font-size: 9.6pt; }
+
+  .content { padding: 18px 34px 30px; }
+
+  h2.sec {
+    font-size: 14.5pt; color: var(--red); margin: 24px 0 8px;
+    padding-bottom: 4px; border-bottom: 2.5px solid var(--red);
+    page-break-after: avoid;
+  }
+  h2.sec .no { color: var(--red-dark); margin-right: 8px; }
+  h3 { font-size: 11.5pt; color: #111827; margin: 15px 0 4px; page-break-after: avoid; }
+  h4 { font-size: 10.4pt; margin: 10px 0 3px; color: #111827; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0 6px 0; padding-left: 22px; }
+  li { margin: 2.5px 0; }
+  a { color: #1d4ed8; text-decoration: none; }
+  code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 8.9pt; background: #f3f4f6; padding: 1px 5px; border-radius: 4px; }
+  kbd {
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 8.6pt;
+    background: #f9fafb; border: 1px solid #9ca3af; border-bottom-width: 2px;
+    border-radius: 4px; padding: 0 5px; white-space: nowrap;
+  }
+  .small { font-size: 8.8pt; color: var(--muted); }
+  .center { text-align: center; }
+
+  table.data { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.2pt; page-break-inside: auto; }
+  table.data th { background: var(--red); color: #fff; text-align: left; padding: 5px 8px; font-weight: 700; }
+  table.data td { border: 1px solid var(--line); padding: 5px 8px; vertical-align: top; }
+  table.data tr:nth-child(even) td { background: #fdf6f6; }
+  table.data tr { page-break-inside: avoid; }
+  table.data td.c, table.data th.c { text-align: center; }
+  table.data .nw { white-space: nowrap; }
+
+  .callout { border-left: 4px solid; padding: 8px 13px; margin: 10px 0; border-radius: 0 7px 7px 0; font-size: 9.7pt; page-break-inside: avoid; }
+  .callout p:first-child { margin-top: 0; } .callout p:last-child { margin-bottom: 0; }
+  .callout .tag { font-weight: 800; text-transform: uppercase; letter-spacing: .7px; font-size: 8.2pt; display: block; margin-bottom: 2px; }
+  .danger { border-color: #dc2626; background: #fef2f2; } .danger .tag { color: #b91c1c; }
+  .warn   { border-color: #d97706; background: #fffbeb; } .warn .tag { color: #92400e; }
+  .tip    { border-color: #16a34a; background: #f0fdf4; } .tip .tag { color: #15803d; }
+  .info   { border-color: #2563eb; background: #eff6ff; } .info .tag { color: #1d4ed8; }
+
+  ol.steps { list-style: none; padding-left: 0; counter-reset: st; margin: 8px 0; }
+  ol.steps > li { counter-increment: st; position: relative; padding: 3px 0 7px 36px; margin: 4px 0; page-break-inside: avoid; }
+  ol.steps > li::before {
+    content: counter(st); position: absolute; left: 0; top: 3px;
+    width: 23px; height: 23px; border-radius: 50%; background: var(--red); color: #fff;
+    font-weight: 800; font-size: 10pt; display: flex; align-items: center; justify-content: center;
+  }
+  ol.steps > li ul { margin-top: 4px; }
+
+  .toc { columns: 2; column-gap: 34px; font-size: 9.6pt; }
+  .toc a { color: var(--ink); }
+  .toc .n { color: var(--red); font-weight: 700; margin-right: 6px; }
+  .toc div { break-inside: avoid; margin: 2.5px 0; }
+
+  .pagebreak { page-break-before: always; }
+  .avoid { page-break-inside: avoid; }
+
+  .sig td { height: 46px; }
+  .legend-swatch { display: inline-block; width: 13px; height: 13px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; border: 1px solid rgba(0,0,0,.15); }
+  .btn-key { display: inline-block; min-width: 20px; text-align: center; border-radius: 5px; padding: 1px 6px; font-size: 8.6pt; font-weight: 700; color: #fff; }
+  .rev-current { background: #f0fdf4 !important; font-weight: 600; }
+  .footer-note { margin-top: 26px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 8.4pt; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="doc">
+
+  <!-- ═══════════════════ COVER ═══════════════════ -->
+  <div class="band">
+    <div class="kicker">Standard Operating Procedure · BL-SOP-001</div>
+    <h1>Barcode Lists</h1>
+    <p class="sub">Store, import and auto-enter UPC lists into the Lexmark ordering site — FMC Department training &amp; reference</p>
+  </div>
+  <div class="meta-strip">
+    <div class="cell"><span class="lab">SOP number</span><span class="val">BL-SOP-001</span></div>
+    <div class="cell"><span class="lab">Version</span><span class="val">1.2</span></div>
+    <div class="cell"><span class="lab">Effective date</span><span class="val">December 30, 2026</span></div>
+    <div class="cell"><span class="lab">Extension version</span><span class="val">7.24 or newer</span></div>
+    <div class="cell"><span class="lab">Owner / support</span><span class="val">Isaac Sudakar · isudakar@calgarycoop.com</span></div>
+    <div class="cell"><span class="lab">Replaces</span><span class="val">SOP v1.1 (Sep 7, 2026 · ext. 7.11)</span></div>
+  </div>
+
+  <div class="content">
+
+    <div class="callout info">
+      <span class="tag">What changed in v1.2</span>
+      This revision matches extension <strong>v7.24</strong>. New since SOP v1.1: the black/green icon; the built-in <strong>Training video</strong> page (login screen or <em>Settings → Training video</em>) with chapter navigation and a video export; per-list trash icons and the Trash bin; the red exclamation <strong>important</strong> button; the purple eraser and per-list purple markers; the green <strong>scrape UPCs</strong> button with automatic pagination; per-UPC <strong>sign forms</strong>; <strong>TICKET SIZE</strong> imports and the two-pass yellow TCO flow; the <strong>Skipped UPCs</strong> dialog; the multi-list checkboxes; and the check-digit toggle now <strong>off by default</strong> (12-digit UPCs still lose the check digit automatically).
+    </div>
+
+    <h2 class="sec" id="toc"><span class="no">▸</span>Contents</h2>
+    <div class="toc">
+      <div><span class="n">1</span><a href="#s1">Purpose</a></div>
+      <div><span class="n">2</span><a href="#s2">Scope &amp; audience</a></div>
+      <div><span class="n">3</span><a href="#s3">Definitions</a></div>
+      <div><span class="n">4</span><a href="#s4">Install, pin, update</a></div>
+      <div><span class="n">5</span><a href="#s5">Login &amp; store accounts</a></div>
+      <div><span class="n">6</span><a href="#s6">Lists (categories)</a></div>
+      <div><span class="n">7</span><a href="#s7">Barcodes, comments, undo, markers</a></div>
+      <div><span class="n">8</span><a href="#s8">Excel import</a></div>
+      <div><span class="n">9</span><a href="#s9">Scrape UPCs from a page</a></div>
+      <div><span class="n">10</span><a href="#s10">Automation on Lexmark</a></div>
+      <div><span class="n">11</span><a href="#s11">Sync, offline &amp; notifications</a></div>
+      <div><span class="n">12</span><a href="#s12">Settings (XPaths &amp; timing)</a></div>
+      <div><span class="n">13</span><a href="#s13">Troubleshooting</a></div>
+      <div><span class="n">14</span><a href="#s14">Support &amp; bug reports</a></div>
+      <div><span class="n">15</span><a href="#s15">FAQ</a></div>
+      <div><span class="n">16</span><a href="#s16">Quick reference</a></div>
+      <div><span class="n">A</span><a href="#sa">Appendix A — Revision history</a></div>
+      <div><span class="n">B</span><a href="#sb">Appendix B — Training video</a></div>
+    </div>
+
+    <!-- ═══════════ 1 PURPOSE ═══════════ -->
+    <h2 class="sec" id="s1"><span class="no">1</span>Purpose</h2>
+    <p>Barcode Lists is a Chrome side-panel extension that stores the UPCs the FMC department orders every week, groups them into reusable lists, imports them from Excel, and types them into the Lexmark ordering site automatically — including sign templates, TCO prices and per-UPC sign forms.</p>
+    <p>This SOP is the written reference for day-to-day use, training, and troubleshooting. A narrated-style animated walkthrough with subtitles is built into the extension: open it from the login screen (<strong>Watch training video</strong>) or from <strong>Settings → Training video</strong>. It opens in a new browser tab and has a <strong>Download SOP (PDF)</strong> button in its top-right corner.</p>
+
+    <!-- ═══════════ 2 SCOPE ═══════════ -->
+    <h2 class="sec" id="s2"><span class="no">2</span>Scope &amp; audience</h2>
+    <ul>
+      <li><strong>Who:</strong> Calgary Co-op FMC staff and managers who order signs/products through Lexmark and maintain barcode lists.</li>
+      <li><strong>Where:</strong> Chromium browsers — Google Chrome, Microsoft Edge, Brave or Opera — on a desktop/laptop. Firefox and Safari are not supported (no side-panel API).</li>
+      <li><strong>What:</strong> Everything from installing the extension and logging in, through list/barcode/Excel work, to running the blue and yellow automation on Lexmark.</li>
+      <li><strong>Not covered:</strong> Lexmark site administration, XPath engineering, Supabase/database administration, and the phone companion app (covered by its own documentation).</li>
+    </ul>
+
+    <!-- ═══════════ 3 DEFINITIONS ═══════════ -->
+    <h2 class="sec" id="s3"><span class="no">3</span>Definitions</h2>
+    <table class="data">
+      <tr><th style="width:22%">Term</th><th>Meaning in this SOP</th></tr>
+      <tr><td><strong>List / category</strong></td><td>A named group of barcodes in the sidebar (e.g. <em>Dairy</em>, <em>Frozen</em>, <em>TCO Aug 7</em>). The extension stores data as <code>{ "List name": [barcode, …] }</code>.</td></tr>
+      <tr><td><strong>UPC / barcode</strong></td><td>The numeric product code, stored as a string of digits (leading zeroes kept). 12-digit UPCs have their check digit removed automatically when added from Excel.</td></tr>
+      <tr><td><strong>Comment</strong></td><td>A note attached to one barcode, max 250 characters. Two lines are read by automation: <code>TCO Price: 4.99</code> and <code>Ticket Size: r9</code>.</td></tr>
+      <tr><td><strong>TCO</strong></td><td>Temporary Cost Order workflow. A list is a TCO list when any barcode comment contains a <code>TCO Price:</code> or <code>Ticket Size:</code> line; the blue sparkles button then becomes the yellow broom button.</td></tr>
+      <tr><td><strong>Ticket size</strong></td><td>The sign/template size code: Normal <code>12, 1, 4, 9, i9</code>; Random Weight <code>r1, r4, r9</code>.</td></tr>
+      <tr><td><strong>Sign form</strong></td><td>Saved per-UPC sign content: format (N/R), ticket size, sale price(s), up to 3 descriptions and 3 bullets. Stored locally and in the <code>barcode_forms</code> table.</td></tr>
+      <tr><td><strong>Batch</strong></td><td>A Lexmark batch of signs, named after the extension list. The blue/yellow runs create it automatically.</td></tr>
+      <tr><td><strong>ALL BATCHES</strong></td><td>The Lexmark batch list page. <strong>Every automation run must start here.</strong></td></tr>
+      <tr><td><strong>Item Library</strong></td><td>The Lexmark <em>Add signs → Item Library</em> screen where UPCs are searched, ticked and added to a batch.</td></tr>
+      <tr><td><strong>XPath</strong></td><td>The selector that tells the extension where a Lexmark control is (search box, checkbox, template card, price field…). Pre-configured; staff do not edit these unless instructed.</td></tr>
+      <tr><td><strong>Purple marker</strong></td><td>A barcode number shown in purple after it has been searched on Lexmark. Markers are stored <em>per list</em>; the purple eraser clears the open list only.</td></tr>
+      <tr><td><strong>Important list</strong></td><td>A list with a permanent red pulsing glow — toggled by the red exclamation button, by prefixing the name with <code>*</code>, or sent as important from the phone app.</td></tr>
+      <tr><td><strong>Unopened list</strong></td><td>A list that arrived from another device and has not been clicked open yet; it pulses green until opened.</td></tr>
+      <tr><td><strong>Skipped UPCs</strong></td><td>Codes with 5 or fewer digits. They are never searched on Lexmark; they are listed in an end-of-run dialog with a manual search button.</td></tr>
+      <tr><td><strong>Scrape</strong></td><td>The green note button that reads UPC rows directly off the Lexmark page (<code>SignView-row-N-upc</code>) and follows pagination automatically.</td></tr>
+      <tr><td><strong>Sync dot</strong></td><td>The small dot beside the store name: green = connected, yellow pulsing = syncing, red = offline.</td></tr>
+    </table>
+
+    <!-- ═══════════ 4 INSTALL ═══════════ -->
+    <h2 class="sec" id="s4"><span class="no">4</span>System requirements, installation &amp; updates</h2>
+
+    <h3>4.1 Install from the Chrome Web Store</h3>
+    <ol class="steps">
+      <li>Open the <strong>Chrome Web Store</strong> listing for <strong>Barcode Lists</strong> (link in the department resources, or search “Barcode Lists”).</li>
+      <li>Click <strong>Add to Chrome</strong> → <strong>Add extension</strong>. The black-and-green icon appears in the toolbar.</li>
+      <li>Click the puzzle-piece <strong>Extensions</strong> icon in the toolbar, then click the <strong>pin</strong> next to Barcode Lists so the icon is always visible.</li>
+      <li>Click the Barcode Lists icon. The side panel opens on the right of the current window.</li>
+    </ol>
+    <p class="small">The extension can also be loaded unpacked from the project folder at <code>chrome://extensions</code> with <strong>Developer mode</strong> on — used for testing only.</p>
+
+    <h3>4.2 Before every shift — check for updates</h3>
+    <div class="callout danger">
+      <span class="tag">Standing rule</span>
+      Automation fixes ship frequently. Before a shift that uses the blue/yellow buttons: open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong> (top-right), click the <strong>Update</strong> button (top-left), then confirm the Barcode Lists card shows <strong>7.24 or newer</strong>. Reload the extension card if the version did not change.
+    </div>
+    <ol class="steps">
+      <li>Open a new tab and go to <code>chrome://extensions</code>.</li>
+      <li>Switch <strong>Developer mode</strong> ON.</li>
+      <li>Click <strong>Update</strong>. Wait for the cards to refresh.</li>
+      <li>Find <strong>Barcode Lists</strong> and read the version number. It must be <strong>7.24+</strong>.</li>
+      <li>Return to Lexmark and refresh the Lexmark tab (<kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>⌘</kbd>+<kbd>R</kbd>) before running anything.</li>
+    </ol>
+
+    <h3>4.3 Open the panel</h3>
+    <p>Click the toolbar icon. The panel stays open while you work in the Lexmark tab of the <strong>same browser window</strong>. If the panel was closed, click the icon again. The toolbar icon may show a red <strong>NEW</strong> badge when the phone app or another computer added barcodes; opening the panel clears it.</p>
+
+    <!-- ═══════════ 5 LOGIN ═══════════ -->
+    <h2 class="sec" id="s5"><span class="no">5</span>Login &amp; store accounts</h2>
+    <p>Accounts are <strong>per store</strong>, not per person. Each store number (e.g. <code>FMC07</code>) is one shared account with one password.</p>
+    <ol class="steps">
+      <li>Open the panel. The login screen shows <strong>Store number</strong> and <strong>Password</strong> fields.</li>
+      <li>Type the store number exactly as given (example placeholder: <code>FMC07</code>).</li>
+      <li>Type the store password. The first person to log in with a new store number <strong>creates that store and sets its password</strong> — use the department password, not the example placeholder.</li>
+      <li>Click <strong>Login</strong>. New stores are created automatically; there is no separate registration.</li>
+      <li>On success the main panel appears and the sync dot turns green when the cloud is reachable.</li>
+    </ol>
+    <div class="callout warn">
+      <span class="tag">Password problems</span>
+      “Invalid password” on a store that should be new means someone already created it — ask the department owner. Passwords are hashed before storage; they cannot be viewed from the extension.
+    </div>
+    <h3>5.1 Logout</h3>
+    <p>Click the <strong>logout</strong> icon (door/arrow) in the sidebar header. Local lists remain on this computer but are hidden until the next login. Logging out does not delete cloud data. The same store can be logged in on several computers; use one active login per device.</p>
+
+    <!-- ═══════════ 6 LISTS ═══════════ -->
+    <h2 class="sec" id="s6"><span class="no">6</span>Lists (categories)</h2>
+
+    <h3>6.1 Create a list</h3>
+    <ol class="steps">
+      <li>Click the <strong>+</strong> icon in the sidebar header.</li>
+      <li>A list named <em>New List</em> is created and becomes active; the name field at the top of the panel is in edit mode.</li>
+      <li>Type the real name (e.g. <code>Dairy</code>, <code>TCO Aug 7</code>) and press <kbd>Enter</kbd>.</li>
+    </ol>
+
+    <h3>6.2 Rename a list</h3>
+    <p>Click the list name in the header field at the top of the panel (the field showing the active list name), edit it, and press <kbd>Enter</kbd>. There is no pencil button in v7.20+ — clicking the name is the rename action. Names must be unique; a duplicate shows <em>“A list with that name already exists”</em>.</p>
+
+    <h3>6.3 Reorder lists</h3>
+    <p>Press and hold a list row in the sidebar, drag it up or down, and drop it. The new order saves locally and syncs automatically.</p>
+
+    <h3>6.4 Select several lists for one run</h3>
+    <p>Every sidebar row has a small checkbox on its left. Tick the lists you want to run together; a <strong>“N lists selected”</strong> bar appears under the sidebar with a <strong>Clear</strong> button. The blue/yellow button then processes <em>all ticked lists</em>, each as its own Lexmark batch. With no boxes ticked, the button processes only the open (active) list.</p>
+
+    <h3>6.5 Important lists (red glow)</h3>
+    <ul>
+      <li>Click the red exclamation button in the button row under the barcode box to toggle the open list important. It is <strong>bright red when on</strong>, dim red when off.</li>
+      <li>You can also prefix the list name with <code>*</code> (e.g. <code>*Managers Specials</code>); the extension treats that as important too.</li>
+      <li>Important lists show a permanent <strong>red pulsing glow</strong> in the sidebar until the flag is removed or the list is deleted.</li>
+      <li>Lists the phone companion app sends as important arrive already glowing red.</li>
+    </ul>
+
+    <h3>6.6 New-list green glow</h3>
+    <p>A list that arrived from another device and has not been opened yet pulses <strong>green</strong>. Click the list once to open it and the glow clears.</p>
+
+    <h3>6.7 Delete a list</h3>
+    <ol class="steps">
+      <li>Click the <strong>trash icon on the list’s own sidebar row</strong> (right side of the row).</li>
+      <li>Confirm in the dialog: <em>Delete this category? It will go to the trash bin.</em></li>
+      <li>The list is removed from the sidebar and moved to the <strong>Trash</strong> — its barcodes and comments are not permanently deleted yet.</li>
+    </ol>
+    <div class="callout info">
+      <span class="tag">Note</span>
+      There is no delete-list button in the main header in current versions; deletion lives on each sidebar row.
+    </div>
+
+    <h3>6.8 Restore or permanently delete — Trash</h3>
+    <ol class="steps">
+      <li>Click the <strong>Trash</strong> icon in the sidebar header.</li>
+      <li>Each deleted list shows its name, barcode count, and <strong>Restore</strong> / <strong>Delete</strong> actions.</li>
+      <li><strong>Restore</strong> returns the list (with barcodes and comments) to the sidebar and shows <em>“Restored ‘name’”</em>.</li>
+      <li><strong>Delete</strong> on one row removes it forever; <strong>Empty Trash</strong> permanently deletes all trashed lists after confirmation.</li>
+    </ol>
+
+    <!-- ═══════════ 7 BARCODES ═══════════ -->
+    <h2 class="sec" id="s7"><span class="no">7</span>Barcodes, comments, undo, markers &amp; forms</h2>
+
+    <h3>7.1 Add barcodes</h3>
+    <ol class="steps">
+      <li>Open the list. Click the barcode box (<em>Enter barcode(s)…</em>).</li>
+      <li>Type or scan one code and press <kbd>Enter</kbd>, or paste several codes — <strong>one per line</strong> — and press <kbd>Enter</kbd>.</li>
+      <li>Only digits are accepted; anything else shows <em>“Numbers only”</em>. Duplicates are rejected with a <em>“Duplicate”</em> toast.</li>
+      <li>A toast confirms the count, e.g. <em>“Added 3 barcode(s)”</em>.</li>
+    </ol>
+    <p class="small">Codes are stored exactly as entered (digits only). Leading zeroes are preserved.</p>
+
+    <h3>7.2 Row icons</h3>
+    <p>Each barcode row has four icons on the right, in this order:</p>
+    <table class="data">
+      <tr><th style="width:18%">Icon</th><th>Action</th></tr>
+      <tr><td class="nw">💬 Comment</td><td>Add/edit the note for this barcode (max 250 characters). A filled icon means a note exists.</td></tr>
+      <tr><td class="nw">📄 Form</td><td>Open the per-UPC <strong>sign form</strong> (format, ticket size, price, descriptions, bullets). Green/filled when a form is saved.</td></tr>
+      <tr><td class="nw">🔍 Search</td><td>Search this barcode on the active Lexmark tab (same window). The code turns purple when searched.</td></tr>
+      <tr><td class="nw">🗑 Delete</td><td>Remove the barcode from the list. Undo with <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>⌘</kbd>+<kbd>Z</kbd>.</td></tr>
+    </table>
+
+    <h3>7.3 Comments — including TCO lines</h3>
+    <p>Click the comment icon, type the note, then click away (the box saves on blur) or press <kbd>Enter</kbd>. <kbd>Shift</kbd>+<kbd>Enter</kbd> adds a new line. Two lines have special meaning for automation:</p>
+    <table class="data">
+      <tr><th style="width:34%">Line</th><th>Example</th><th>Effect</th></tr>
+      <tr><td><code>TCO Price:</code></td><td><code>TCO Price: 4.99</code></td><td>Yellow TCO flow sets the sign’s sale price to this value.</td></tr>
+      <tr><td><code>Ticket Size:</code></td><td><code>Ticket Size: r9</code></td><td>Yellow/blue flows pick the template card and price field mapped to that size.</td></tr>
+    </table>
+    <p>Both lines can coexist with ordinary note text; the parser reads them line by line and never deletes unrelated text. The Excel importer creates these lines automatically from <strong>TCO Price</strong> and <strong>TICKET SIZE</strong> columns.</p>
+
+    <h3>7.4 Undo a deletion</h3>
+    <p>Deleting a barcode pushes it onto an in-memory undo stack (up to 50 actions). Press <kbd>Ctrl</kbd>+<kbd>Z</kbd> on Windows or <kbd>⌘</kbd>+<kbd>Z</kbd> on macOS to restore it to its original position — its comment and form survive because those are stored separately.</p>
+    <div class="callout warn">
+      <span class="tag">Focus</span>
+      The undo shortcut is ignored while the cursor is inside a text box (so normal typing undo is not hijacked). Click a blank area of the panel first, then press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd>. The stack is cleared when the panel closes.
+    </div>
+
+    <h3>7.5 Search on site &amp; purple markers</h3>
+    <ol class="steps">
+      <li>Open Lexmark in a tab of the same window and navigate to the page you search from (the automation/search page used by the site).</li>
+      <li>Click the magnifier icon on a barcode row.</li>
+      <li>The extension sends the code to the active tab, types it into the site search and runs the search; a toast shows <em>“Searched: …”</em>.</li>
+      <li>The barcode number turns <strong>purple</strong> in the list — a per-list “already searched” marker.</li>
+    </ol>
+    <p>Markers are stored per list. Legacy store-wide markers and the remote <code>copied_barcodes</code> table are expanded to every list containing the code. If a list is explicitly cleared, a remembered flag prevents the store-wide marker from re-purpling it until that code is searched again.</p>
+
+    <h3>7.6 Clear purple markers (purple eraser)</h3>
+    <p>Click the <strong>purple eraser</strong> button in the button row. It clears purple markers for the <strong>open list only</strong>, re-renders the list, and removes the store-wide remote copied flag for any code that is no longer marked in another list. Toasts: <em>“Cleared N marker(s)”</em> or <em>“No purple markers in this list”</em>.</p>
+
+    <h3>7.7 Sign forms (blue button data)</h3>
+    <p>Click the form icon on a row to open <strong>Sign Form</strong>.</p>
+    <ul>
+      <li><strong>Format N (Normal):</strong> ticket sizes <code>12, 1, 4, 9, i9</code>; fields Sale Price, Description 1–3, Bullet 1–3.</li>
+      <li><strong>Format R (Random Weight):</strong> sizes <code>r1, r4, r9</code>; fields Sale/Kg, Sale/lb(or)g, Description 1–3, Bullet 1–3.</li>
+      <li>For R, if only one price is filled, the other is calculated with <code>KG_TO_LB = 2.20462</code> (2 decimals).</li>
+      <li>Empty fields are skipped at run time. Saving with every field empty stores a <strong>template-only form</strong>: the blue run applies its ticket-size template card but does not open the sign editor or count a form skip.</li>
+      <li><strong>Clear Form</strong> deletes the form locally and from the cloud.</li>
+    </ul>
+
+    <!-- ═══════════ 8 EXCEL ═══════════ -->
+    <h2 class="sec" id="s8"><span class="no">8</span>Importing Excel files</h2>
+
+    <h3>8.1 File requirements</h3>
+    <ul>
+      <li>Formats: <code>.xlsx</code> or <code>.xls</code> only. Other types show <em>“Unsupported file type”</em>.</li>
+      <li>The importer scans the <strong>first 10 rows of every sheet</strong> for a header cell containing <strong>UPC</strong> (case-insensitive). The UPC column does not have to be the first column or on the first sheet.</li>
+      <li>Every cell below the header is cleaned: spaces, dashes and other non-digit characters are removed. Blank cells are skipped. Codes are de-duplicated within the file.</li>
+      <li>A column whose header contains <strong>TCO</strong> and <strong>Price</strong> is read as the TCO price.</li>
+      <li>A column headed <strong>TICKET SIZE</strong> (or containing “ticket” and “size”) is read and normalised (<code>9</code>, <code>r9</code>, <code>i9</code>…).</li>
+      <li><strong>Column H rule:</strong> when a TCO Price column exists, any row whose column-H note contains the word <strong>“no”</strong> or <strong>“change”</strong> (whole-word match, case-insensitive) is skipped. Keep “no change / change date code” notes in column H — position matters, not the header name.</li>
+    </ul>
+    <div class="callout warn">
+      <span class="tag">Known data trap</span>
+      A UPC column that exists but contains no usable digits produces <em>“No UPC column found in this file”</em>. Check the sheet, not the extension.
+    </div>
+
+    <h3>8.2 Review before adding</h3>
+    <ol class="steps">
+      <li>Click the <strong>orange upload</strong> button and choose the file. A <em>“Processing Excel…”</em> toast appears, then the <strong>Review Extracted Barcodes</strong> window opens.</li>
+      <li>Every extracted code has a checkbox. Use <strong>Select All</strong> / <strong>Deselect All</strong> and per-row boxes to choose what is imported.</li>
+      <li>Badges on a row show what was found: <span class="mono">TCO 4.99</span> (price comment), <span class="mono">Ticket r9</span> (size comment), <strong>Already in list</strong> / <strong>Exists</strong> (duplicate warnings).</li>
+      <li>The <strong>Remove last digit (check digit)</strong> toggle is <strong>off by default</strong>. When off, 12-digit UPCs still lose their final check digit automatically; shorter codes are kept as-is. When the toggle is on, the last digit is stripped from <em>any</em> selected code longer than one digit.</li>
+      <li>Click <strong>Add Selected</strong>. The codes are added to a new list named after the <strong>file name</strong> (the extension is removed), not the sheet name. TCO prices and ticket sizes are written as barcode comments.</li>
+    </ol>
+    <div class="callout tip">
+      <span class="tag">Tip</span>
+      Name the Excel file the way you want the list named in the panel (e.g. <code>TCO Aug 7.xlsx</code> → list <em>TCO Aug 7</em>).
+    </div>
+
+    <!-- ═══════════ 9 SCRAPE ═══════════ -->
+    <h2 class="sec" id="s9"><span class="no">9</span>Scrape UPCs from the active Lexmark page (green note button)</h2>
+    <p>Use this when the UPCs are already displayed in a Lexmark sign list and no Excel file exists.</p>
+    <ol class="steps">
+      <li>Open the Lexmark page showing the sign rows in the active tab of the same window.</li>
+      <li>Open the destination list in the panel (scraped codes merge into the <strong>active list</strong>).</li>
+      <li>Click the <strong>green note</strong> button. Progress toasts report the current page and running count.</li>
+      <li>The scraper reads <code>SignView-row-0-upc</code>, <code>SignView-row-1-upc</code>, … until the first missing or blank row.</li>
+      <li>It follows pagination in place (SPA): it clicks <code>SignView-page-link-right</code>, then waits for the next expected row index to appear. Row IDs continue across pages, so identical page content cannot fake a page change. It stops when the right link is disabled/missing or a page fails to load.</li>
+      <li>Results are digits-only, de-duplicated against the list, and merged with <em>“Added N UPC(s), M duplicate”</em>. There is no UPC or page cap.</li>
+    </ol>
+    <p>The tab is left on the last page scraped. Scraped codes are not purple (purple means searched via the magnifier/automation).</p>
+
+    <!-- ═══════════ 10 AUTOMATION ═══════════ -->
+    <h2 class="sec" id="s10"><span class="no">10</span>Automation on Lexmark — blue &amp; yellow buttons</h2>
+
+    <div class="callout danger">
+      <span class="tag">Golden rule</span>
+      Open Lexmark in a tab in the <strong>same browser window</strong> as the side panel, navigate to <strong>ALL BATCHES</strong>, and only then click the run button. Starting from a batch page or a sign editor is the usual cause of <em>“Content not found”</em> and stuck runs.
+    </div>
+
+    <h3>10.1 Before you run</h3>
+    <ul>
+      <li>Lexmark tab is on <strong>ALL BATCHES</strong> and fully loaded (refresh if unsure).</li>
+      <li>The correct list is open, or the correct list checkboxes are ticked.</li>
+      <li>Settings XPaths are configured (they ship pre-filled; see §12). Missing XPaths block the run with a toast naming them.</li>
+      <li>Leave the Lexmark tab visible and do not click inside it while the run toast says <strong>“Don’t click away”</strong>.</li>
+    </ul>
+
+    <h3>10.2 Blue button — batch entry + sign forms</h3>
+    <p>The blue sparkles button (<strong>Create batch and auto-add</strong>) runs the standard flow for the active list (or all ticked lists):</p>
+    <ol class="steps">
+      <li><strong>Create batch:</strong> clicks Create batch, types the list name into the batch-name box, confirms.</li>
+      <li><strong>Add signs:</strong> opens <em>Add signs → Item Library</em>.</li>
+      <li><strong>Per barcode:</strong> types the UPC into the search box, clicks search, ticks the result checkbox, clicks add. The progress line under the list name shows <code>List name: 3/50 · 012345678905</code>.</li>
+      <li><strong>Forms pass (if any forms exist):</strong> opens the created batch; for each form UPC it searches, selects the row, opens <em>Change template</em>, clicks the ticket-size card mapped for that size, applies, then opens the sign editor and fills only the non-empty form fields (price, descriptions, bullets), saves and returns. Template-only forms run the template step only.</li>
+      <li>When finished, a summary toast reports counts and any skips.</li>
+    </ol>
+    <p>While running, the button becomes a red <strong>stop square</strong>; click it once to request a stop (<em>“Auto-add stopped”</em>). The same button starts and stops the run.</p>
+
+    <h3>10.3 Yellow broom — TCO pricing &amp; templates</h3>
+    <p>When any barcode in the run has a <code>TCO Price:</code> or <code>Ticket Size:</code> comment, the blue button is replaced by the <strong>yellow broom</strong> button. It creates the batch and adds signs the same way, then applies templates and prices.</p>
+
+    <h4>A) Ticket-size sheets (have a TICKET SIZE column / line)</h4>
+    <p>Two passes, one UPC at a time. No page reload and no resume step.</p>
+    <ol class="steps">
+      <li><strong>Template pass:</strong> search the UPC → select its row → <em>Change template</em> → click the card mapped from its ticket size (<code>12, 1, 4, 9, i9, r1, r4, r9</code>) → click Apply (<code>cui-button[2]</code>, with modal fallback).</li>
+      <li><strong>Price pass:</strong> search the UPC again → edit the sign → fill the sale-price field(s) mapped for that size → save → back to the batch.</li>
+    </ol>
+    <table class="data">
+      <tr><th>Ticket size</th><th>Price field(s)</th></tr>
+      <tr><td><code>1</code>, <code>4</code>, <code>9</code></td><td><code>#7079</code></td></tr>
+      <tr><td><code>12</code>, <code>i9</code></td><td><code>#7054</code></td></tr>
+      <tr><td><code>r1</code>, <code>r4</code>, <code>r9</code></td><td><code>#7098</code> (price/kg) and <code>#7099</code> (price/lb)</td></tr>
+    </table>
+    <p>For <code>r</code> sizes the second field receives the converted value: <code>price ÷ 2.20462</code>, rounded to 2 decimals. Blank or unknown ticket sizes get neither template nor price and are reported as skips — they never abort the run.</p>
+
+    <h4>B) Legacy sheets (no TICKET SIZE column)</h4>
+    <ol class="steps">
+      <li>Select all signs in the batch.</li>
+      <li>Apply the single template (<em>12up Managers’ Special</em> by default).</li>
+      <li>The legacy flow reloads the batch page once and waits for the batch search box before continuing (the resume step exists only for this path).</li>
+      <li>Edit each sign, replace the price with the <code>TCO Price:</code> comment value, save, and return to the batch.</li>
+    </ol>
+
+    <h3>10.4 Skipped short UPCs (5 digits or fewer)</h3>
+    <p>Codes with <strong>5 or fewer digits are never sent to the site</strong> by either run. They stay in the extension list. At the end of the run the <strong>Skipped UPCs</strong> dialog lists them, each with a <strong>Search</strong> button that runs the normal site search so the code can be added manually. If every code was short, the toast says so.</p>
+
+    <h3>10.5 The “Don’t click away” toast</h3>
+    <p>A floating warning appears while automation runs: <em>“Automation is running. Don’t switch tabs or click the site — it could mess up the run.”</em> It has <strong>Hide</strong> and <strong>Don’t show this again</strong> buttons. Re-enable it from the checkbox at the top of Settings.</p>
+
+    <h3>10.6 Multi-list runs</h3>
+    <p>Tick the checkboxes beside multiple lists (§6.4), then click blue or yellow. Each list is processed in turn and becomes its own batch named after that list. With no ticks, only the active list runs. Empty selections show <em>“No barcodes in the selected list(s)”</em>.</p>
+
+    <h3>10.7 Timing &amp; retries</h3>
+    <p>Every step waits for its element up to the configured timeout, retries once, then skips that UPC and continues. The delay between clicks and the wait timeout are adjustable in Settings (§12) for slower pages. The final report separates template skips and price skips and gives a reason when nothing was applied.</p>
+
+    <!-- ═══════════ 11 SYNC ═══════════ -->
+    <h2 class="sec" id="s11"><span class="no">11</span>Sync, offline mode &amp; notifications</h2>
+    <ul>
+      <li><strong>Local first:</strong> every change saves to <code>chrome.storage.local</code> immediately, so the extension works fully offline.</li>
+      <li><strong>Cloud sync:</strong> when online and logged in, changes push to the store’s private Supabase database. Sync is full-replacement (delete all for the store, then re-insert the local state) — do not run two masters editing the same store simultaneously.</li>
+      <li><strong>Sync dot:</strong> <span class="legend-swatch" style="background:#22c55e"></span>green = connected · <span class="legend-swatch" style="background:#eab308"></span>yellow pulsing = syncing · <span class="legend-swatch" style="background:#f87171"></span>red = offline. Keep working on red; changes sync when connectivity returns.</li>
+      <li><strong>Phone app:</strong> lists shared from the phone companion app appear automatically with a <em>“List updated from phone”</em> toast; important ones glow red and new ones glow green until opened.</li>
+      <li><strong>Background polling:</strong> the service worker checks the cloud for new barcodes roughly every 10 seconds while a session exists (and via a 1-minute alarm). New data raises a desktop notification, an in-page overlay on the active tab, and a red <strong>NEW</strong> toolbar badge. Opening the panel clears the badge.</li>
+    </ul>
+
+    <!-- ═══════════ 12 SETTINGS ═══════════ -->
+    <h2 class="sec" id="s12"><span class="no">12</span>Settings — XPaths &amp; timing</h2>
+    <p>Open Settings with the <strong>gear</strong> icon in the sidebar header. Settings are grouped and numbered in the exact order the automation clicks them:</p>
+    <ul>
+      <li><strong>Run toast toggle</strong> — show/hide the “Don’t click away” warning.</li>
+      <li><strong>Blue auto-add — per barcode:</strong> search box, search button, result checkbox, add button.</li>
+      <li><strong>Blue form fill — per UPC:</strong> N and R field XPaths (price, descriptions, bullets) and the size → template-card map.</li>
+      <li><strong>Batch setup:</strong> create batch, batch name box, confirm, Add signs dropdown, Item Library, end-step breadcrumb.</li>
+      <li><strong>TCO shared:</strong> open batch breadcrumb, Change template.</li>
+      <li><strong>Legacy TCO:</strong> select all, template option, apply, edit sign, price field, save, back to batch.</li>
+      <li><strong>Ticket-size TCO:</strong> select row, apply after card pick, size → card map, size → price-field map (regular | per-pound).</li>
+      <li><strong>Timing:</strong> delay between clicks (ms) and element wait timeout (ms).</li>
+    </ul>
+    <div class="callout danger">
+      <span class="tag">Do not guess XPaths</span>
+      Wrong selectors can type into or click the wrong Lexmark control. XPaths ship pre-filled for the current site. If a <em>“Missing XPath: … Check Settings”</em> toast appears, email the owner with the exact missing names — do not invent values.
+    </div>
+
+    <!-- ═══════════ 13 TROUBLESHOOTING ═══════════ -->
+    <h2 class="sec" id="s13"><span class="no">13</span>Troubleshooting</h2>
+    <table class="data">
+      <tr><th style="width:26%">Symptom</th><th>Check / fix</th></tr>
+      <tr><td><strong>“Content not found”</strong> or run stalls on the first UPC</td><td>You are not on <strong>ALL BATCHES</strong>. Navigate there, refresh the Lexmark tab (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>R</kbd>), confirm the batch list/search box is visible, then start the run again. This resolves most failed runs.</td></tr>
+      <tr><td>Yellow broom button missing (still blue)</td><td>The active list has no comment containing <code>TCO Price:</code> or <code>Ticket Size:</code>. Check spelling and the colon; re-import the Excel if the columns existed.</td></tr>
+      <tr><td>TCO prices wrong or missing</td><td>Check the Excel file: header must contain “TCO” and “Price”; values must be numeric; column-H “no/change” rows are skipped. Fix the file, re-import, run again — the extension only reads what the sheet provides.</td></tr>
+      <tr><td>Ticket-size template/price skipped</td><td>The size is blank or not one of <code>12,1,4,9,i9,r1,r4,r9</code>, or its card/field mapping is missing in Settings. The end-of-run report names the size and reason.</td></tr>
+      <tr><td>“Missing XPath: …” toast</td><td>Automation is not fully configured for the current site layout. Email the owner the exact list of missing fields; do not edit Settings by guesswork.</td></tr>
+      <tr><td>UPC appears in “Skipped UPCs”</td><td>It has 5 or fewer digits and was intentionally not searched. Use the row’s <strong>Search</strong> button and add it manually on the site.</td></tr>
+      <tr><td>Run stopped mid-list</td><td>Read the toast/report for the failing UPC and step. Fix the page state (usually return to ALL BATCHES and refresh), then re-run the list — duplicates are handled by the site’s ticked results; check the batch before re-running if signs were already added.</td></tr>
+      <tr><td>Purple markers won’t clear / came back</td><td>The eraser clears the open list only. A store-wide flag can re-purple other lists; explicit clears are remembered. Switch to the list and erase again.</td></tr>
+      <tr><td>“Duplicate” when adding a code</td><td>The code already exists in the open list. Duplicates are never added twice.</td></tr>
+      <tr><td>“Numbers only”</td><td>The barcode box accepts digits and newlines only. Remove letters/spaces (Excel import strips them automatically).</td></tr>
+      <tr><td>Sync dot red / changes not on another PC</td><td>Offline or Supabase unreachable. Keep working; verify internet; the dot returns green and queued local state syncs. If it stays red, check the store login and network.</td></tr>
+      <tr><td>Excel: “No UPC column found”</td><td>The UPC header is not in the first 10 rows of any sheet, or the column has no digits. Open the file and verify the header literally contains “UPC”.</td></tr>
+      <tr><td>Scrape added 0 UPCs</td><td>The page does not use <code>SignView-row-N-upc</code> IDs, or rows are inside a different view. Navigate to the sign list/grid and try again; report the page URL if it still fails.</td></tr>
+      <tr><td>NEW badge won’t disappear</td><td>Open the side panel once — the badge clears on panel load. If it returns immediately, another device is still adding codes.</td></tr>
+      <tr><td>Panel missing / icon does nothing</td><td>Reload the extension at <code>chrome://extensions</code>, close and reopen the side panel; confirm the browser is Chrome/Edge/Brave/Opera and the extension is enabled.</td></tr>
+    </table>
+
+    <!-- ═══════════ 14 SUPPORT ═══════════ -->
+    <h2 class="sec" id="s14"><span class="no">14</span>Support &amp; bug reports</h2>
+    <p>Contact <strong>Isaac Sudakar — <a href="mailto:isudakar@calgarycoop.com">isudakar@calgarycoop.com</a></strong>. For every bug report include:</p>
+    <ol class="steps">
+      <li><strong>Store number</strong> (e.g. FMC07).</li>
+      <li><strong>Extension version</strong> (<code>chrome://extensions</code> → Barcode Lists card, e.g. 7.24).</li>
+      <li><strong>What you clicked</strong> — which button, which list, and whether it was blue or yellow.</li>
+      <li><strong>The exact error text</strong> from the toast or end-of-run report (screenshot is best).</li>
+      <li>A <strong>screenshot</strong> of the panel and the Lexmark page at the time.</li>
+      <li>For Excel/TCO issues: the <strong>.xlsx file</strong> (or its headers) and the barcode comment lines.</li>
+    </ol>
+    <p>The <strong>Barcode Lists Debug Guide</strong> (separate PDF, v1.1) covers deeper diagnostics and console logs.</p>
+
+    <!-- ═══════════ 15 FAQ ═══════════ -->
+    <h2 class="sec" id="s15"><span class="no">15</span>FAQ</h2>
+
+    <h4>Do I have to be online?</h4>
+    <p>No. Everything works from local Chrome storage; cloud sync runs when the connection is available.</p>
+
+    <h4>Can two people use the same store login?</h4>
+    <p>Yes — the store account is shared. Avoid running automation from two computers at the same time; sync is full replacement.</p>
+
+    <h4>Why did the blue button turn yellow?</h4>
+    <p>The open/selected list contains a <code>TCO Price:</code> or <code>Ticket Size:</code> comment, so the extension switched to the TCO workflow. Remove those lines (or use a normal list) to get the blue button back.</p>
+
+    <h4>Why are some UPCs not entered on the site?</h4>
+    <p>Codes of 5 digits or fewer are held back on purpose and shown in the Skipped UPCs dialog with a manual search button.</p>
+
+    <h4>Does the extension copy barcodes to the clipboard?</h4>
+    <p>Search and automation are the primary actions; the purple marker records what was searched. Use the site search button on a row to locate a code quickly.</p>
+
+    <h4>What does the red glow mean? The green glow?</h4>
+    <p>Red = important list (priority/promotion). Green = a new list from another device that you have not opened yet.</p>
+
+    <h4>Does deleting a barcode delete its comment or form?</h4>
+    <p>No. Comments and forms are stored by barcode value and survive deletion; undo restores the row with its note intact.</p>
+
+    <h4>What does the check-digit toggle do now?</h4>
+    <p>It is off by default. 12-digit UPCs always lose the final digit on import; switch the toggle on only when you also need the last digit removed from shorter codes.</p>
+
+    <h4>Where is the training video?</h4>
+    <p>Login screen → <strong>Watch training video</strong>, or <strong>Settings → Training video</strong>. It opens in a new tab with chapters, subtitles, playback speed and a video export button; the SOP download button is at the top of that page.</p>
+
+    <h4>Can I get the video as a file for a team meeting?</h4>
+    <p>Yes. On the training page click <strong>Export video (.webm)</strong>; the walkthrough is recorded with subtitles burned in. The file can be played in Chrome/Edge or converted to MP4 with <code>ffmpeg</code>.</p>
+
+    <!-- ═══════════ 16 QUICK REFERENCE ═══════════ -->
+    <h2 class="sec" id="s16"><span class="no">16</span>Quick reference</h2>
+
+    <h3>16.1 Button legend (button row under the barcode box)</h3>
+    <table class="data">
+      <tr><th style="width:14%">Colour</th><th style="width:24%">Button</th><th>What it does</th></tr>
+      <tr><td><span class="btn-key" style="background:#c2410c">Orange</span></td><td>Upload Excel</td><td>Import <code>.xlsx/.xls</code>; review before adding; list named after the file.</td></tr>
+      <tr><td><span class="btn-key" style="background:#15803d">Green note</span></td><td>Scrape UPCs</td><td>Read UPC rows off the active Lexmark page; follows pagination automatically.</td></tr>
+      <tr><td><span class="btn-key" style="background:#4338ca">Blue sparkles</span></td><td>Create batch &amp; auto-add</td><td>Create Lexmark batch, add every UPC, run form templates/fields. Turns red stop while running.</td></tr>
+      <tr><td><span class="btn-key" style="background:#a16207">Yellow broom</span></td><td>TCO run</td><td>Shown instead of blue when TCO/Ticket Size comments exist; templates + TCO prices.</td></tr>
+      <tr><td><span class="btn-key" style="background:#7e22ce">Purple eraser</span></td><td>Clear markers</td><td>Clear purple searched markers for the open list only.</td></tr>
+      <tr><td><span class="btn-key" style="background:#dc2626">Red !</span></td><td>Important</td><td>Toggle the open list’s red priority glow (bright = on).</td></tr>
+    </table>
+
+    <h3>16.2 Sidebar header icons</h3>
+    <table class="data">
+      <tr><th style="width:22%">Icon</th><th>Action</th></tr>
+      <tr><td>Coloured dot</td><td>Sync status: green / yellow pulse / red.</td></tr>
+      <tr><td>Gear</td><td>Settings (XPaths, timing, run-toast toggle, training video button).</td></tr>
+      <tr><td>Trash bin</td><td>Open the Trash (restore / empty deleted lists).</td></tr>
+      <tr><td>Logout arrow</td><td>Log out of the store account (local data remains).</td></tr>
+      <tr><td>+</td><td>Create a new list.</td></tr>
+      <tr><td>Row checkbox</td><td>Include this list in a multi-list blue/yellow run.</td></tr>
+      <tr><td>Row trash</td><td>Delete this list (moves to Trash).</td></tr>
+    </table>
+
+    <h3>16.3 Keyboard</h3>
+    <table class="data">
+      <tr><th style="width:30%">Shortcut</th><th>Action</th></tr>
+      <tr><td><kbd>Enter</kbd> in barcode box</td><td>Add typed/pasted barcode(s).</td></tr>
+      <tr><td><kbd>Enter</kbd> in list-name field</td><td>Save the new/renamed list name.</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>⌘</kbd>+<kbd>Z</kbd></td><td>Undo last barcode deletion (not while typing in a field).</td></tr>
+      <tr><td><kbd>Shift</kbd>+<kbd>Enter</kbd> in comment</td><td>New line inside a comment.</td></tr>
+      <tr><td>Training page: <kbd>Space</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, <kbd>[</kbd>/<kbd>]</kbd>, <kbd>C</kbd></td><td>Play/pause, step back/forward, chapter back/forward, subtitles toggle.</td></tr>
+    </table>
+
+    <h3>16.4 The three golden rules</h3>
+    <div class="callout danger">
+      <p><strong>1.</strong> Start every blue/yellow run from <strong>ALL BATCHES</strong> in the same window as the panel.</p>
+      <p><strong>2.</strong> Don’t switch tabs or click Lexmark while the run toast is up.</p>
+      <p><strong>3.</strong> When anything fails: go to ALL BATCHES → refresh → read the report → fix the file/page, not the XPaths.</p>
+    </div>
+
+    <!-- ═══════════ APPENDIX A ═══════════ -->
+    <h2 class="sec" id="sa"><span class="no">A</span>Appendix A — Revision history</h2>
+    <table class="data">
+      <tr><th style="width:12%">Version</th><th style="width:16%">Date</th><th style="width:20%">Extension</th><th>Changes</th><th style="width:18%">Author / approval</th></tr>
+      <tr><td>1.0</td><td>Aug 2026</td><td>7.x</td><td>Initial SOP: install, login, lists, barcodes, Excel, blue auto-add, basic TCO, sync, troubleshooting.</td><td>Isaac Sudakar</td></tr>
+      <tr><td>1.1</td><td>Sep 7, 2026</td><td>7.11</td><td>Added TCO ticket-size workflow, skipped UPCs, check-digit guidance, column-H rule, debug guide reference.</td><td>Isaac Sudakar</td></tr>
+      <tr class="rev-current"><td>1.2</td><td>Dec 30, 2026</td><td>7.24</td><td>Full rewrite for the current UI: black/green branding; training video page + SOP download; per-row list trash &amp; Trash; red important button; purple eraser/markers; green scrape with pagination; sign forms; TICKET SIZE two-pass flow and field map; multi-list checkboxes; check-digit default off; updated settings map, troubleshooting, FAQ and quick reference.</td><td>Prepared: I. Sudakar<br>Reviewed: ____________<br>Approved: ____________</td></tr>
+    </table>
+
+    <h3>Approval signatures — v1.2</h3>
+    <table class="data sig">
+      <tr><th style="width:25%">Role</th><th style="width:25%">Name</th><th style="width:25%">Signature</th><th>Date</th></tr>
+      <tr><td>Prepared by (owner)</td><td>Isaac Sudakar</td><td></td><td></td></tr>
+      <tr><td>Reviewed by (department manager)</td><td></td><td></td><td></td></tr>
+      <tr><td>Approved by</td><td></td><td></td><td></td></tr>
+    </table>
+
+    <!-- ═══════════ APPENDIX B ═══════════ -->
+    <h2 class="sec" id="sb"><span class="no">B</span>Appendix B — The built-in training video</h2>
+    <ol class="steps">
+      <li>Open the training page: login screen → <strong>Watch training video</strong>, or after login <strong>Settings (gear) → Training video</strong>. It opens in a new browser tab.</li>
+      <li>Use the chapter list on the right to jump to any chapter or individual step — designed so staff can revisit exactly the task they need.</li>
+      <li>Controls: play/pause, previous/next step, previous/next chapter, seek bar with chapter ticks, speed (0.75×–2×), CC subtitles toggle, Restart.</li>
+      <li><strong>Download SOP (PDF)</strong> is the green button at the top-right of the training page (and repeated on the final video card). It downloads this document for offline/print use.</li>
+      <li><strong>Export video (.webm)</strong> records the full walkthrough with subtitles burned in and downloads the file. Convert to MP4 if required: <code>ffmpeg -i Barcode-Lists-Training-v7.24.webm -c:v libx264 -pix_fmt yuv420p Barcode-Lists-Training-v7.24.mp4</code>.</li>
+    </ol>
+
+    <div class="footer-note">
+      Barcode Lists SOP BL-SOP-001 v1.2 · December 30, 2026 · Applies to Barcode Lists extension 7.24+ · Internal use — Calgary Co-op FMC Department · Questions: isudakar@calgarycoop.com
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

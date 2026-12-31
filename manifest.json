@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Barcode Lists",
-  "version": "7.23",
+  "version": "7.24",
   "description": "Store and manage barcode lists with Excel extraction",
   "permissions": [
     "storage",
@@ -10,6 +10,8 @@
     "alarms"
   ],
   "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
     "48": "icon48.png",
     "128": "icon128.png"
   },

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Barcode Lists — Training</title>
+  <link rel="icon" href="icon32.png">
+  <link rel="stylesheet" href="training.css">
+</head>
+<body>
+  <header class="top">
+    <img src="icon48.png" alt="" class="logo" width="48" height="48">
+    <div class="title">
+      <h1>Barcode Lists Training</h1>
+      <p id="meta">Animated walkthrough with subtitles · Covers extension <span id="extVersion">7.24</span> · SOP v1.2</p>
+    </div>
+    <a id="sopBtn" class="sop-btn" href="Barcode_Lists_SOP_v1.2.pdf" download="Barcode_Lists_SOP_v1.2.pdf" title="Download the detailed Standard Operating Procedure (PDF)">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+      <span>Download SOP (PDF)</span>
+      <small>Detailed, 15 pages</small>
+    </a>
+  </header>
+
+  <main class="layout">
+    <section class="player">
+      <div class="stage" id="stageWrap">
+        <canvas id="stage" width="1280" height="720" aria-label="Training video"></canvas>
+        <button id="bigPlay" class="big-play" title="Play" aria-label="Play">
+          <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+        </button>
+        <div id="recBadge" class="rec-badge" hidden><span class="rec-dot"></span>Recording… <span id="recTime"></span></div>
+      </div>
+
+      <div class="controls">
+        <div class="ctl-row">
+          <button id="prevCh" class="ctl" title="Previous chapter ( [ )" aria-label="Previous chapter">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5" stroke="currentColor" stroke-width="2"/></svg>
+          </button>
+          <button id="prev" class="ctl" title="Previous step ( ← )" aria-label="Previous step">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button id="play" class="ctl play" title="Play / pause (Space)" aria-label="Play">
+            <svg id="icoPlay" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <svg id="icoPause" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none"><rect x="5" y="3" width="5" height="18" rx="1"/><rect x="14" y="3" width="5" height="18" rx="1"/></svg>
+          </button>
+          <button id="next" class="ctl" title="Next step ( → )" aria-label="Next step">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+          <button id="nextCh" class="ctl" title="Next chapter ( ] )" aria-label="Next chapter">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19" stroke="currentColor" stroke-width="2"/></svg>
+          </button>
+          <div class="time" id="time">0:00 / 0:00</div>
+        </div>
+
+        <div class="seek-wrap">
+          <input type="range" id="seek" min="0" max="100" step="0.05" value="0" aria-label="Seek">
+          <div class="ticks" id="ticks"></div>
+        </div>
+
+        <div class="ctl-row secondary">
+          <span class="now" id="nowStep"></span>
+          <div class="spacer"></div>
+          <label class="chk" title="Show / hide subtitles ( C )">
+            <input type="checkbox" id="cc" checked>
+            <span>CC</span>
+          </label>
+          <label class="speed">
+            <span>Speed</span>
+            <select id="speed">
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
+          </label>
+          <button id="restart" class="ctl-text" title="Back to the start">Restart</button>
+          <button id="export" class="ctl-text export" title="Record the walkthrough and download it as a video file (.webm)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>
+            Export video (.webm)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="chapters" aria-label="Chapters">
+      <div class="chapters-head">
+        <h2>Chapters</h2>
+        <p>Jump to any step. Shortcuts: <kbd>Space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>[</kbd><kbd>]</kbd> chapter · <kbd>C</kbd> subtitles</p>
+      </div>
+      <ol id="chapterList"></ol>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <span>Barcode Lists · FMC Department · Questions, bugs or feature requests: <a href="mailto:isudakar@calgarycoop.com">isudakar@calgarycoop.com</a></span>
+  </footer>
+
+  <script src="training.js"></script>
+</body>
+</html>

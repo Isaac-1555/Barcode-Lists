@@ -7,7 +7,7 @@ A Chrome Extension (Manifest V3) for retail and store employees to store, organi
 ### Barcode Management
 - Add barcodes manually with numeric validation and duplicate detection
 - Delete individual barcodes
-- Copy barcodes to clipboard with one click
+- Search any barcode on your ordering site with one click; searched codes turn purple until the list markers are cleared
 - Toast notifications for user feedback ("Copied", "Duplicate", etc.)
 
 ### Auto-Add Barcodes
@@ -82,6 +82,12 @@ A Chrome Extension (Manifest V3) for retail and store employees to store, organi
 - Responsive flexbox layout with sidebar + main content area
 - Loading overlays during file processing
 - Modals for settings, review, and confirmations
+- Black-and-green icon set (16/32/48/128 px; source `store-assets/logo.svg`)
+
+### Training Video & SOP
+- Built-in animated walkthrough (`training.html`) with burned-in subtitles, 10 chapters / 69 steps and a clickable chapter/step list
+- Opens in a new tab from the login screen ("Watch training video") or Settings ("Training video"); exports a `.webm` recording
+- "Download SOP (PDF)" button on the training page serves the bundled SOP v1.2 (also in the repo root)
 
 ## Architecture
 
@@ -97,6 +103,12 @@ Barcode_saver/
 ├── popup.html           # Main UI (rendered in Chrome side panel)
 ├── popup.js             # Core application logic (state, rendering, UI events)
 ├── popup.css            # Dark theme styling, animations, layout
+├── training.html        # Training video page (opens in a new tab)
+├── training.css         # Training player + chapter rail styling
+├── training.js          # Canvas walkthrough engine, 69-step script, subtitles, .webm export
+├── Barcode_Lists_SOP_v1.2.pdf  # Detailed SOP bundled for the training page download
+├── sop/                 # SOP source HTML (print-to-PDF)
+├── icon16/32/48/128.png # Black/green icons (SVG source: store-assets/logo.svg)
 ├── supabase.js          # Supabase backend: auth, sync, CRUD via REST API
 ├── xlsx.full.min.js     # Vendored SheetJS library for Excel parsing
 ├── privacy_policy.md    # Privacy policy for Chrome Web Store
@@ -223,15 +235,24 @@ There is no build step. The extension loads directly from source.
 
 ### Managing Categories
 - Click the **+** button in the sidebar to create a new category
-- Right-click or use the context menu to rename or delete categories
+- Click the list name in the header field to rename it; each sidebar row has its own trash icon (deleted lists go to the Trash bin in the sidebar header, with restore)
 - Drag and drop categories in the sidebar to reorder them
+- Tick the checkbox on a row to include that list in a multi-list blue/yellow run
+- The red exclamation button marks the open list important (red glow); the purple eraser clears searched markers
 
 ### Managing Barcodes
-- Type a barcode number in the input field and press **Enter** or click **Add**
+- Type a barcode number in the input field and press **Enter** (multi-line paste adds several at once)
 - Only numeric values are accepted; duplicates are rejected with a notification
-- Click the copy icon next to a barcode to copy it to the clipboard
-- Click the delete icon to remove a barcode (Ctrl+Z on Windows/Linux, ⌘+Z on macOS, undoes the last delete)
-- Click the comment icon to add or edit a note on any barcode
+- Row icons, in order: comment, sign form, search on site, delete
+- Searched codes turn purple (per list); the purple eraser clears them for the open list
+- Click the delete icon to remove a barcode (Ctrl+Z on Windows/Linux, ⌘+Z on macOS, undoes the last delete when not typing in a field)
+- Click the comment icon to add or edit a note on any barcode; `TCO Price:` and `Ticket Size:` lines drive the yellow flow
+
+### Training video & SOP
+- Open **login screen → Watch training video**, or **Settings → Training video**; it opens `training.html` in a new tab
+- ~7-minute animated walkthrough with burned-in subtitles, 10 chapters / 69 steps, clickable step navigation, speed control and `.webm` export
+- The page's green **Download SOP (PDF)** button fetches the bundled `Barcode_Lists_SOP_v1.2.pdf`
+- A ready-made recording lives at `training/Barcode-Lists-Training-v7.24.mp4` (1280×720, 7:02, subtitles burned in) for team meetings; regenerate it any time with the page's export button (`.webm`) and `ffmpeg -c:v libx264 -pix_fmt yuv420p`
 
 ### Importing from Excel
 1. Click the upload button and select an `.xlsx` or `.xls` file
@@ -250,6 +271,13 @@ There is no build step. The extension loads directly from source.
 5. UPCs with 5 digits or fewer are skipped (never searched on the site) and listed in a closable **Skipped UPCs** dialog when the run ends, with a search button per UPC so it can be added by hand
 
 ## Changelog
+
+### 7.24
+- New black-and-green logo and icons at 16/32/48/128 px (vector source: `store-assets/logo.svg`)
+- New built-in **Training video** page (`training.html` / `training.css` / `training.js`): a ~7-minute animated walkthrough with burned-in subtitles, 10 chapters and 69 steps, clickable chapter/step navigation, seek bar with chapter ticks, playback speed, CC toggle, keyboard shortcuts, and a one-click `.webm` export (`canvas.captureStream` + `MediaRecorder`)
+- Training page opens in a new tab from the login screen ("Watch training video") or Settings ("Training video"); no new permissions (`chrome.tabs.create` needs none)
+- **SOP v1.2** (`Barcode_Lists_SOP_v1.2.pdf`) rewritten for the current UI and bundled in the package; the training page has a prominent Download SOP button
+- Docs: README, AGENTS.md and Chrome Web Store description updated; stale "copy barcode" claim removed (no clipboard feature exists)
 
 ### 7.23
 - Saving a sign form with only a format/ticket size selected now persists as a template-only form, no text boxes required

@@ -20,8 +20,9 @@ Built for Calgary Co-op FMC department staff — but useful anywhere barcodes ha
 - **Priority lists glow red** when management shares an important list, or toggle the red exclamation button to mark the open list important yourself
 - **Purple search markers** show which UPCs you've already searched; the purple eraser clears them for the open list only
 - **Delete by mistake?** Press Ctrl+Z (⌘+Z on macOS) and the barcode returns to its exact spot, comment and all
-- **Copy any barcode** with one click, or search it on your site with another
+- **Search any barcode** on your ordering site with one click — searched codes turn purple so you never search twice
 - **Full trash bin** for deleted lists, with restore and permanent delete
+- **Built-in training video** with subtitles and chapters, plus a downloadable detailed SOP — new staff can learn the whole workflow in ~7 minutes
 
 ### Import a whole spreadsheet in one go
 
@@ -53,9 +54,10 @@ Barcode data is used only for list management. No analytics, no tracking, no ads
 
 1. Click the Barcode Lists icon in the toolbar to open the side panel.
 2. Enter your store number and password — new stores are created automatically.
-3. Type barcodes in and press Enter, or import them from Excel.
-4. Group them into lists and add notes.
-5. Use Settings to match the XPath selectors to your ordering site, then run batch entry whenever you need it.
+3. New staff: click **Watch training video** on the login screen for a 7-minute guided walkthrough with subtitles and chapters; the same page has a **Download SOP (PDF)** button.
+4. Type barcodes in and press Enter, or import them from Excel.
+5. Group them into lists and add notes.
+6. Use Settings to match the XPath selectors to your ordering site, then run batch entry whenever you need it.
 
 ### Support
 
@@ -97,7 +99,7 @@ Files live in [`store-assets/`](store-assets/):
 | `promo-tile-440x280.png` | 440×280 | Small promo tile |
 | `marquee-1400x560.png` | 1400×560 | Marquee (optional) |
 
-Icon: `icon128.png` (128×128) ships inside the extension package.
+Icon: `icon128.png` (128×128, black/green mark — source `store-assets/logo.svg`; also exported as `store-assets/icon-128.png` and `icon-512.png`). The package ships 16/32/48/128 px icons in the manifest.
 
 ### Screenshot captions
 

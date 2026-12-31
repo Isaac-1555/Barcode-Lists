@@ -1513,6 +1513,19 @@ function setupEventListeners() {
   document.getElementById("settingsBtn").onclick = showSettingsModal;
   document.getElementById("scrapeUpcBtn").onclick = scrapeUpcRowsFromSite;
 
+  const openTrainingVideo = () => {
+    const url = chrome.runtime.getURL("training.html");
+    if (chrome.tabs && typeof chrome.tabs.create === "function") {
+      chrome.tabs.create({ url }).catch(() => window.open(url, "_blank"));
+    } else {
+      window.open(url, "_blank");
+    }
+  };
+  const loginTrainingBtn = document.getElementById("loginTrainingBtn");
+  if (loginTrainingBtn) loginTrainingBtn.onclick = openTrainingVideo;
+  const settingsTrainingBtn = document.getElementById("settingsTrainingBtn");
+  if (settingsTrainingBtn) settingsTrainingBtn.onclick = openTrainingVideo;
+
   document.getElementById("trashBinBtn").onclick = showTrashModal;
   document.getElementById("closeTrashModal").onclick = closeTrashModal;
   document.getElementById("closeTrashModalBtn").onclick = closeTrashModal;
