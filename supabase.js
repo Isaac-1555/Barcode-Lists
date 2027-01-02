@@ -168,10 +168,9 @@ async function fetchCategoryOrder(session) {
 }
 
 async function syncCategoryOrder(session, categoryOrder) {
-  await fetch(
-    `${SUPABASE_URL}/rest/v1/category_order?store_id=eq.${session.storeId}`,
+  const existingResponse = await fetch(
+    `${SUPABASE_URL}/rest/v1/category_order?store_id=eq.${session.storeId}&select=category_name,position`,
     {
-      method: 'DELETE',
       headers: {
         'apikey': SUPABASE_ANON_KEY,
         'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
@@ -179,24 +178,61 @@ async function syncCategoryOrder(session, categoryOrder) {
     }
   );
 
-  if (categoryOrder.length === 0) return;
+  if (!existingResponse.ok) return;
 
-  const insertData = categoryOrder.map((name, index) => ({
-    store_id: session.storeId,
-    category_name: name,
-    position: index
-  }));
+  const existingRows = await existingResponse.json();
+  const existing = new Map(existingRows.map(row => [row.category_name, row.position]));
+  const desiredNames = new Set(categoryOrder);
 
-  await fetch(`${SUPABASE_URL}/rest/v1/category_order`, {
-    method: 'POST',
-    headers: {
-      'apikey': SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-      'Content-Type': 'application/json',
-      'Prefer': 'return=minimal'
-    },
-    body: JSON.stringify(insertData)
+  for (const name of existing.keys()) {
+    if (!desiredNames.has(name)) {
+      await deleteCategoryOrder(session, name);
+    }
+  }
+
+  const insertData = [];
+  const positionUpdates = [];
+
+  categoryOrder.forEach((name, index) => {
+    if (!existing.has(name)) {
+      insertData.push({
+        store_id: session.storeId,
+        category_name: name,
+        position: index
+      });
+    } else if (existing.get(name) !== index) {
+      positionUpdates.push({ name, position: index });
+    }
   });
+
+  if (insertData.length > 0) {
+    await fetch(`${SUPABASE_URL}/rest/v1/category_order`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=minimal'
+      },
+      body: JSON.stringify(insertData)
+    });
+  }
+
+  for (const update of positionUpdates) {
+    await fetch(
+      `${SUPABASE_URL}/rest/v1/category_order?store_id=eq.${session.storeId}&category_name=eq.${encodeURIComponent(update.name)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({ position: update.position })
+      }
+    );
+  }
 }
 
 async function deleteCategoryOrder(session, categoryName) {
@@ -547,10 +583,9 @@ async function syncToRemote(session, state) {
     }
   );
 
-  await fetch(
-    `${SUPABASE_URL}/rest/v1/barcodes?store_id=eq.${session.storeId}`,
+  const remoteResponse = await fetch(
+    `${SUPABASE_URL}/rest/v1/barcodes?store_id=eq.${session.storeId}&select=id,category_name,barcode_value`,
     {
-      method: 'DELETE',
       headers: {
         'apikey': SUPABASE_ANON_KEY,
         'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
@@ -558,11 +593,17 @@ async function syncToRemote(session, state) {
     }
   );
 
-  const insertData = [];
+  if (!remoteResponse.ok) {
+    throw new Error('Failed to load data');
+  }
+
+  const remoteRows = await remoteResponse.json();
+  const desired = new Map();
+
   state.categoryOrder.forEach(categoryName => {
     const barcodes = state.categories[categoryName] || [];
     barcodes.forEach(barcode => {
-      insertData.push({
+      desired.set(JSON.stringify([categoryName, barcode]), {
         store_id: session.storeId,
         category_name: categoryName,
         barcode_value: barcode
@@ -570,7 +611,40 @@ async function syncToRemote(session, state) {
     });
   });
 
-  if (insertData.length > 0) {
+  const keptKeys = new Set();
+  const deleteIds = [];
+  remoteRows.forEach(row => {
+    const key = JSON.stringify([row.category_name, row.barcode_value]);
+    if (desired.has(key) && !keptKeys.has(key)) {
+      keptKeys.add(key);
+    } else {
+      deleteIds.push(row.id);
+    }
+  });
+
+  const insertData = [];
+  desired.forEach((row, key) => {
+    if (!keptKeys.has(key)) {
+      insertData.push(row);
+    }
+  });
+
+  for (let i = 0; i < deleteIds.length; i += 50) {
+    const ids = deleteIds.slice(i, i + 50).map(encodeURIComponent).join(',');
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/barcodes?id=in.(${ids})`, {
+      method: 'DELETE',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to save data');
+    }
+  }
+
+  for (let i = 0; i < insertData.length; i += 500) {
     const response = await fetch(`${SUPABASE_URL}/rest/v1/barcodes`, {
       method: 'POST',
       headers: {
@@ -579,7 +653,7 @@ async function syncToRemote(session, state) {
         'Content-Type': 'application/json',
         'Prefer': 'return=minimal'
       },
-      body: JSON.stringify(insertData)
+      body: JSON.stringify(insertData.slice(i, i + 500))
     });
 
     if (!response.ok) {
@@ -715,9 +789,9 @@ async function markCategoryOpened(session, categoryName) {
   );
 }
 
-async function getBarcodeCount(storeId) {
+async function getBarcodePollInfo(storeId) {
   const response = await fetch(
-    `${SUPABASE_URL}/rest/v1/barcodes?store_id=eq.${storeId}&select=id&limit=1`,
+    `${SUPABASE_URL}/rest/v1/barcodes?store_id=eq.${storeId}&select=created_at&order=created_at.desc&limit=1`,
     {
       headers: {
         'apikey': SUPABASE_ANON_KEY,
@@ -726,27 +800,19 @@ async function getBarcodeCount(storeId) {
       }
     }
   );
-  if (!response.ok) return 0;
-  const totalStr = response.headers.get('content-range');
-  if (totalStr) {
-    const match = totalStr.match(/\/(\d+)$/);
-    if (match) return parseInt(match[1], 10);
+  if (!response.ok) {
+    throw new Error('Failed to poll barcodes');
   }
-  const data = await response.json();
-  return data.length;
-}
 
-async function getLatestBarcodeTimestamp(storeId) {
-  const response = await fetch(
-    `${SUPABASE_URL}/rest/v1/barcodes?store_id=eq.${storeId}&select=created_at&order=created_at.desc&limit=1`,
-    {
-      headers: {
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
-      }
-    }
-  );
-  if (!response.ok) return null;
+  const totalStr = response.headers.get('content-range');
+  const match = totalStr && totalStr.match(/\/(\d+)$/);
+  if (!match) {
+    throw new Error('Missing barcode count');
+  }
+
   const data = await response.json();
-  return data && data.length > 0 ? data[0].created_at : null;
+  return {
+    count: parseInt(match[1], 10),
+    timestamp: data && data.length > 0 ? data[0].created_at : null
+  };
 }

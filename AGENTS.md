@@ -29,7 +29,7 @@ No build, no bundler, no package manager.
 
 **State Flow**: `popup.js` manages an in-memory `state` object (categoryOrder, categories, comments, active). All changes save to `chrome.storage.local` immediately, then sync to Supabase if online.
 
-**Sync Strategy**: `syncToRemote()` uses delete-all-then-reinsert. It deletes all remote barcodes for a store, then re-inserts the full local state. Not incremental—full replacement each time.
+**Sync Strategy**: Incremental. Normal edits use per-row CRUD helpers. `syncToRemote()` diffs local barcodes against remote rows and only inserts missing rows/deletes stale rows; `syncCategoryOrder()` only inserts/deletes/updates changed order rows. Never delete-all-then-reinsert. Background polling (`background.js`) runs once per minute from the Chrome alarm and makes one combined request (`getBarcodePollInfo`) for count + latest timestamp.
 
 **Important Lists (Red Glow)**: Categories can be marked as "important" via the `important_categories` Supabase table. When the companion app sends a list marked as important, it inserts a row into `important_categories(store_id, category_name)` alongside writing barcodes to the `barcodes` table. The extension fetches these during `syncFromRemote()` via `syncImportantCategories()` and stores them in `state.importantCategories`. Important categories display a permanent red pulsing glow until the category is deleted. The red exclamation button in the main toolbar toggles the active list important (`toggleActiveListImportant()` → `markCategoryImportant()` / `unmarkCategoryImportant()`); it is bright red when on and dim red when off.
 

@@ -1,8 +1,5 @@
 importScripts('supabase.js');
 
-const POLL_INTERVAL = 10000;
-let pollTimer = null;
-
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -21,7 +18,6 @@ function setupAlarm() {
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "barcodePoll") {
-    stopPoll();
     startBackground();
   }
 });
@@ -30,28 +26,12 @@ async function startBackground() {
   const session = await getSession();
   if (session) {
     await doPoll(session);
-    startPoll(session);
-  } else {
-    stopPoll();
-  }
-}
-
-function startPoll(session) {
-  stopPoll();
-  pollTimer = setInterval(() => doPoll(session), POLL_INTERVAL);
-}
-
-function stopPoll() {
-  if (pollTimer) {
-    clearInterval(pollTimer);
-    pollTimer = null;
   }
 }
 
 async function doPoll(session) {
   try {
-    const count = await getBarcodeCount(session.storeId);
-    const timestamp = await getLatestBarcodeTimestamp(session.storeId);
+    const { count, timestamp } = await getBarcodePollInfo(session.storeId);
 
     const storage = await chrome.storage.local.get(['lastBarcodeCount', 'lastTimestamp']);
     const prevCount = storage.lastBarcodeCount || 0;

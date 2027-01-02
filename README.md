@@ -202,7 +202,7 @@ Stored under `"barcodeData"` in `chrome.storage.local`:
 
 ### Sync Strategy
 
-Sync uses a **delete-all-then-reinsert** approach: `syncToRemote` deletes all barcodes for a store and re-inserts the full local state. This is a full replacement sync, not incremental.
+Sync is incremental: normal edits use per-row CRUD helpers, `syncToRemote` diffs local vs remote barcodes and only inserts missing rows/deletes stale ones, and `syncCategoryOrder` only updates changed category-order rows. Background polling runs once per minute via the Chrome alarm and fetches the barcode count + latest timestamp in a single indexed request.
 
 ## Permissions
 
@@ -271,6 +271,12 @@ There is no build step. The extension loads directly from source.
 5. UPCs with 5 digits or fewer are skipped (never searched on the site) and listed in a closable **Skipped UPCs** dialog when the run ends, with a search button per UPC so it can be added by hand
 
 ## Changelog
+
+### 7.25
+- Added `barcodes` indexes for store + timestamp polling and unique store/category/barcode lookups; removed four redundant indexes (`20270101000001_add_barcode_indexes_drop_redundant.sql`)
+- Background poller now uses the Chrome alarm once per minute and combines count + latest timestamp into one indexed request; 10-second `setInterval` loop removed
+- Remote sync is incremental: `syncToRemote` diffs existing rows and only inserts/deletes differences; `syncCategoryOrder` only writes changed order rows
+- Docs updated for the incremental sync strategy
 
 ### 7.24
 - New black-and-green logo and icons at 16/32/48/128 px (vector source: `store-assets/logo.svg`)
